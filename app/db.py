@@ -120,8 +120,6 @@ def get_timeline(awb: str) -> list[dict]:
 
 
 def add_message(conv_id: str, direction: str, text: str) -> int:
-    import time
-
     with conn() as c:
         cur = c.execute(
             "INSERT INTO messages(conv_id,direction,text,created_at) VALUES (?,?,?,?)",
@@ -142,6 +140,21 @@ def get_messages(conv_id: str, after_id: int = 0) -> list[dict]:
 
 
 # ---------- conversations ----------
+def create_conv(conv_id: str, awb: str, **fields) -> None:
+    """Insert a conversation row. collected/ndr may be dicts."""
+    for k in ("collected", "ndr"):
+        if k in fields and not isinstance(fields[k], str):
+            fields[k] = json.dumps(fields[k], ensure_ascii=False)
+    fields.setdefault("created_at", clock.now_iso())
+    fields["updated_at"] = fields["created_at"]
+    cols = ["id", "awb", *fields]
+    with conn() as c:
+        c.execute(
+            f"INSERT INTO conversations({', '.join(cols)}) VALUES ({', '.join('?' for _ in cols)})",
+            (conv_id, awb, *fields.values()),
+        )
+
+
 def get_conv(conv_id: str) -> dict | None:
     with conn() as c:
         r = c.execute("SELECT * FROM conversations WHERE id=?", (conv_id,)).fetchone()
@@ -222,7 +235,10 @@ def ledger_get(key: str) -> dict | None:
 def ledger_put(key: str, awb: str, action: str, payload: dict, status: str, response: dict | None) -> None:
     with conn() as c:
         c.execute(
-            "INSERT OR REPLACE INTO writes(idem_key,awb,action,payload,status,response,created_at) VALUES (?,?,?,?,?,?,?)",
+            # A later "failed" record must never overwrite a confirmed "ok" one.
+            "INSERT INTO writes(idem_key,awb,action,payload,status,response,created_at) VALUES (?,?,?,?,?,?,?) "
+            "ON CONFLICT(idem_key) DO UPDATE SET status=excluded.status, response=excluded.response, created_at=excluded.created_at "
+            "WHERE writes.status != 'ok'",
             (key, awb, action, json.dumps(payload, ensure_ascii=False), status, json.dumps(response or {}, ensure_ascii=False), clock.now_iso()),
         )
 

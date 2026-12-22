@@ -12,3 +12,14 @@ from app import clock
 def _unfreeze():
     yield
     clock.set_now(None)
+
+
+@pytest.fixture
+def tmpdb(tmp_path, monkeypatch):
+    """A fresh SQLite file per test."""
+    from app import db
+
+    monkeypatch.setenv("DB_PATH", str(tmp_path / "t.db"))
+    db.reset_init_cache()
+    yield db
+    db.reset_init_cache()
