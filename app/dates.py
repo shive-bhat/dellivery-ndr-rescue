@@ -19,7 +19,7 @@ SLOTS = ("morning", "afternoon", "evening")
 _REL = [
     (2, ["day after tomorrow", "dayafter tomorrow", "day after", "parso", "parson", "परसों", "परसो",
          "நாளை மறுநாள்", "நாளைமறுநாள்", "naalai marunaal", "marunaal", "நாளன்னைக்கு"]),
-    (1, ["tomorrow", "tmrw", "tmr", "kal", "कल", "நாளை", "நாளைக்கு", "naalai", "naalaikku", "nalai"]),
+    (1, ["tomorrow", "tmrw", "tmr", "kal", "कल", "நாளை", "நாளைக்கு", "naalai", "naalaikku", "naalaiku", "naalaiki", "nalai", "nalaiku"]),
     (0, ["today", "aaj", "आज", "இன்று", "இன்னைக்கு", "indru", "innaikku"]),
 ]
 
@@ -27,7 +27,7 @@ _WEEKDAYS = {
     0: ["monday", "mon", "somvar", "सोमवार", "திங்கள்", "thingal"],
     1: ["tuesday", "tue", "tues", "mangalvar", "मंगलवार", "செவ்வாய்", "sevvai"],
     2: ["wednesday", "wed", "budhvar", "बुधवार", "புதன்", "budhan"],
-    3: ["thursday", "thu", "thurs", "guruvar", "veervar", "गुरुवार", "बृहस्पतिवार", "வியாழன்", "vyazhan"],
+    3: ["thursday", "thu", "thurs", "vyazhakkizhamai", "vyazhakizhamai", "guruvar", "veervar", "गुरुवार", "बृहस्पतिवार", "வியாழன்", "vyazhan"],
     4: ["friday", "fri", "shukravar", "शुक्रवार", "வெள்ளி", "velli"],
     5: ["saturday", "sat", "shanivar", "शनिवार", "சனி", "sani"],
     6: ["sunday", "sun", "ravivar", "itwar", "रविवार", "ஞாயிறு", "gnayiru"],
@@ -45,8 +45,8 @@ _MONTHS = {
 }
 
 _SLOT_WORDS = {
-    "morning": ["morning", "subah", "सुबह", "காலை", "kaalai", "am"],
-    "afternoon": ["afternoon", "dopahar", "दोपहर", "மதியம்", "madhiyam", "noon"],
+    "morning": ["morning", "subah", "सुबह", "காலை", "kaalai", "kaalaila", "kalaila", "am"],
+    "afternoon": ["afternoon", "after lunch", "dopahar", "दोपहर", "மதியம்", "madhiyam", "noon"],
     "evening": ["evening", "shaam", "शाम", "மாலை", "maalai", "night", "raat", "रात", "இரவு"],
 }
 
@@ -120,6 +120,19 @@ def _extract_dates(text: str, today: _dt.date) -> list[_dt.date]:
             out.append(_mk(today, int(m.group(2)), mon))
     for m in re.finditer(r"(?<!\d)(\d{1,2})[/-](\d{1,2})(?:[/-](\d{2,4}))?(?!\d)", t):
         out.append(_mk(today, int(m.group(1)), int(m.group(2)), m.group(3)))
+
+    # bare ordinal with no month: "23rd evening" means the 23rd of this month (or next).
+    # "5th cross" / "12th main road" are address text, not dates.
+    for m in re.finditer(r"(?<![\d/-])(\d{1,2})(?:st|nd|rd|th)\b(?!\s*(?:cross|main|road|rd|floor|street|st\b|block|sector|phase|stage|avenue|ave|lane|layout|ward))", t):
+        if re.search(r"(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)", t[m.end():m.end() + 14] + t[max(0, m.start() - 14):m.start()]):
+            continue  # a month is named: the absolute-date rules above already handled it
+        dd = int(m.group(1))
+        for mon_off in (0, 1):
+            y, mo = today.year + (today.month - 1 + mon_off) // 12, (today.month - 1 + mon_off) % 12 + 1
+            c = _mk(today, dd, mo, str(y))
+            if c is not None and c >= today:
+                out.append(c)
+                break
 
     # "in 2 days", "2 din baad", "2 நாள்"
     for m in re.finditer(r"(?:in\s+)?(\d)\s*(?:days?|din|दिन|நாள்|naal)(?:\s*(?:baad|बाद|later|கழித்து))?", t):
