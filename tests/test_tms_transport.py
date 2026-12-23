@@ -19,7 +19,7 @@ class FakeClock:
 def make(handler, **kw):
     fc = FakeClock()
     client = httpx.Client(transport=httpx.MockTransport(handler))
-    t = TMS("k-" + str(id(handler)), "http://tms", client=client, sleep=fc.sleep, monotonic=fc.now, use_ledger=False, **kw)
+    t = TMS("k-" + str(id(handler)), "http://tms", client=client, sleep=fc.sleep, monotonic=fc.now, **kw)
     t.limiter.sleep = fc.sleep
     t.limiter.clock = fc.now
     return t, fc

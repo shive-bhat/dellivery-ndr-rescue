@@ -1,17 +1,12 @@
-"""Client for the Dellivery TMS API.
+"""Client for the Dellivery TMS API: transport and reads only.
 
 Reliability model (the sandbox is flaky by design):
-  * Rate limiting   - client-side sliding window (default 26/min, under the 30/min cap) per API key,
-                      shared by every thread; 429 + Retry-After is honoured as well.
-  * Retries         - 5xx, 429 and transport errors are retried with exponential backoff + jitter.
-  * Pagination      - iter_ndr() follows next_page until it is null, tolerant of page-size caps.
-  * Idempotent writes
-        1. deterministic Idempotency-Key = sha256(awb|action|canonical payload), sent on every attempt;
-        2. a local ledger short-circuits a write we already completed (restart / duplicate message);
-        3. if a write attempt ends *ambiguously* (timeout / 5xx - the "lost response" case) we read the
-           shipment timeline and compare with a baseline taken before the write. If the effect is already
-           there we treat the write as done instead of sending it again, so we never double-reschedule
-           even when the server ignores the Idempotency-Key.
+  * Rate limiting - client-side sliding window (default 26/min, under the 30/min cap) per API key,
+                    shared by every thread; 429 + Retry-After is honoured as well and never uses retries.
+  * Retries       - 5xx and transport errors are retried with exponential backoff + jitter, bounded by an
+                    overall deadline per call.
+  * Pagination    - iter_ndr() follows next_page until it is null.
+  * Writes        - send() is a single idempotent POST. Ordering, read-back and receipts are in app/writes.py.
 """
 import hashlib
 import json
@@ -19,7 +14,7 @@ import logging
 import random
 import threading
 import time
-from collections import Counter, deque
+from collections import deque
 from typing import Callable, Iterator
 
 import httpx
@@ -94,7 +89,6 @@ class TMS:
         per_minute: int = 26,
         max_retries: int = 6,
         sleep: Callable[[float], None] = time.sleep,
-        use_ledger: bool = True,
         deadline_s: float = 45.0,
         monotonic: Callable[[], float] = time.monotonic,
     ):
@@ -104,7 +98,6 @@ class TMS:
         self.limiter = limiter_for(f"{self.base_url}|{api_key}", per_minute)
         self.max_retries = max_retries
         self.sleep = sleep
-        self.use_ledger = use_ledger
         self.deadline_s = deadline_s
         self.monotonic = monotonic
 
@@ -183,88 +176,12 @@ class TMS:
         return self._request("GET", f"/v1/pincodes/{pin}")
 
     # ------------------------------------------------------------------ writes
-    def reattempt(self, awb: str, date: str, slot: str, note: str = "") -> dict:
-        return self._write(awb, "reattempt", f"/v1/shipments/{awb}/reattempt", {"date": date, "slot": slot, "note": note}, marker=f"{date}")
-
-    def update_address(self, awb: str, line1: str, landmark: str, city: str, pincode: str) -> dict:
-        return self._write(
-            awb, "address", f"/v1/shipments/{awb}/address", {"line1": line1, "landmark": landmark, "city": city, "pincode": pincode}, marker=str(pincode)
-        )
-
-    def switch_prepaid(self, awb: str) -> dict:
-        return self._write(awb, "payment-mode", f"/v1/shipments/{awb}/payment-mode", {"mode": "prepaid"}, marker="prepaid")
-
-    def confirm_rto(self, awb: str, reason: str) -> dict:
-        return self._write(awb, "rto", f"/v1/shipments/{awb}/rto", {"reason": reason}, marker="rto")
-
-    def opt_out(self, awb: str) -> dict:
-        return self._write(awb, "opt-out", f"/v1/shipments/{awb}/opt-out", {}, marker="opt")
-
-    def _fingerprint(self, awb: str) -> Counter:
-        ship = self.get_shipment(awb)
-        events = ship.get("timeline") or ship.get("events") or ship.get("history") or []
-        return Counter(json.dumps(e, sort_keys=True, ensure_ascii=False) for e in events)
-
-    def _write(self, awb: str, action: str, path: str, payload: dict, marker: str) -> dict:
-        key = idem_key(awb, action, payload)
-        if self.use_ledger:
-            done = config_ledger_get(key)
-            if done and done.get("status") == "ok":
-                return {**(done.get("response") or {}), "_deduped": "ledger"}
-
-        baseline: Counter | None
-        try:
-            baseline = self._fingerprint(awb)
-        except Exception:  # a failed pre-read must not block the write
-            baseline = None
-
-        try:
-            resp = self._request("POST", path, body=payload, idem=key, max_retries=2)
-        except TMSError:
-            raise
-        except TMSUnavailable:
-            # Ambiguous: did the write land and only the response get lost?
-            if self._effect_present(awb, baseline, marker):
-                resp = {"_deduped": "timeline"}
-            else:
-                # One more full retry round with the same Idempotency-Key.
-                try:
-                    resp = self._request("POST", path, body=payload, idem=key)
-                except TMSUnavailable:
-                    if self._effect_present(awb, baseline, marker):
-                        resp = {"_deduped": "timeline"}
-                    else:
-                        if self.use_ledger:
-                            config_ledger_put(key, awb, action, payload, "failed", None)
-                        raise
-        if self.use_ledger:
-            config_ledger_put(key, awb, action, payload, "ok", resp if isinstance(resp, dict) else {"result": resp})
-        return resp if isinstance(resp, dict) else {"result": resp}
-
-    def _effect_present(self, awb: str, baseline: Counter | None, marker: str) -> bool:
-        try:
-            now = self._fingerprint(awb)
-        except Exception:
-            return False
-        marker_l = marker.lower()
-        new = now - (baseline or Counter())
-        candidates = new if baseline is not None else now
-        return any(marker_l in k.lower() for k in candidates)
+    def send(self, path: str, payload: dict, idem: str, max_retries: int | None = None):
+        """One idempotent POST. Orchestration (receipts, read-back, ordering) lives in app/writes.py."""
+        return self._request("POST", path, body=payload, idem=idem, max_retries=max_retries)
 
 
 # ---------------------------------------------------------------------- helpers
-def config_ledger_get(key):
-    from . import db
-
-    return db.ledger_get(key)
-
-
-def config_ledger_put(key, awb, action, payload, status, response):
-    from . import db
-
-    db.ledger_put(key, awb, action, payload, status, response)
-
-
 def _retry_after(r: httpx.Response) -> float | None:
     """Seconds to wait, or None if the header is missing, malformed, NaN, infinite or negative."""
     try:

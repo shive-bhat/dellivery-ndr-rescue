@@ -53,6 +53,14 @@ CREATE TABLE IF NOT EXISTS writes (
   awb TEXT, action TEXT, payload TEXT,
   status TEXT, response TEXT, created_at TEXT
 );
+CREATE TABLE IF NOT EXISTS awb_seq (awb TEXT PRIMARY KEY, last INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS receipts (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  awb TEXT NOT NULL, conv_id TEXT, action TEXT NOT NULL, seq INTEGER NOT NULL,
+  idem_key TEXT, payload TEXT, status TEXT NOT NULL DEFAULT 'started',
+  attempts INTEGER DEFAULT 0, readback TEXT, error TEXT, created_at TEXT, finished_at TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_rc_awb ON receipts(awb);
 CREATE TABLE IF NOT EXISTS optouts (
   phone_hash TEXT PRIMARY KEY, awb TEXT, created_at TEXT
 );
@@ -260,3 +268,74 @@ def add_optout(phone_hash: str | None, awb: str) -> None:
 def add_usage(conv_id: str | None, tin: int, tout: int, cost: float) -> None:
     with conn() as c:
         c.execute("INSERT INTO llm_usage(conv_id,tokens_in,tokens_out,cost_usd,created_at) VALUES (?,?,?,?,?)", (conv_id, tin, tout, cost, clock.now_iso()))
+
+
+# ---------- write receipts / sequencing ----------
+# Receipt statuses that mean "the TMS now reflects this action".
+OK_STATUSES = ("ok", "landed", "landed_unverified", "already_in_state", "deduped", "unconfirmed")
+
+
+def next_seq(awb: str) -> int:
+    """Strictly increasing per-AWB sequence number (atomic)."""
+    with conn() as c:
+        return c.execute(
+            "INSERT INTO awb_seq(awb,last) VALUES (?,1) ON CONFLICT(awb) DO UPDATE SET last=last+1 RETURNING last", (awb,)
+        ).fetchone()[0]
+
+
+def add_receipt(awb: str, conv_id: str | None, action: str, seq: int, idem: str, payload: dict) -> int:
+    with conn() as c:
+        cur = c.execute(
+            "INSERT INTO receipts(awb,conv_id,action,seq,idem_key,payload,created_at) VALUES (?,?,?,?,?,?,?)",
+            (awb, conv_id, action, seq, idem, json.dumps(payload, ensure_ascii=False), clock.now_iso()),
+        )
+        return cur.lastrowid
+
+
+def update_receipt(rid: int, **fields) -> None:
+    if "readback" in fields and not isinstance(fields["readback"], str):
+        fields["readback"] = json.dumps(fields["readback"], ensure_ascii=False, default=str)
+    if "status" in fields and fields["status"] != "started":
+        fields.setdefault("finished_at", clock.now_iso())
+    cols = ", ".join(f"{k}=?" for k in fields)
+    with conn() as c:
+        c.execute(f"UPDATE receipts SET {cols} WHERE id=?", (*fields.values(), rid))
+
+
+def get_receipts(awb: str) -> list[dict]:
+    with conn() as c:
+        rs = c.execute("SELECT * FROM receipts WHERE awb=? ORDER BY id", (awb,)).fetchall()
+    out = []
+    for r in rs:
+        d = dict(r)
+        d["payload"] = jl(d["payload"])
+        d["readback"] = jl(d["readback"])
+        out.append(d)
+    return out
+
+
+def _ok_clause() -> str:
+    return "status IN (%s)" % ",".join("'%s'" % s for s in OK_STATUSES)
+
+
+def ok_count(awb: str, action: str) -> int:
+    with conn() as c:
+        return c.execute(f"SELECT COUNT(*) FROM receipts WHERE awb=? AND action=? AND {_ok_clause()}", (awb, action)).fetchone()[0]
+
+
+def newer_ok_exists(awb: str, action: str, seq: int) -> bool:
+    with conn() as c:
+        return c.execute(f"SELECT 1 FROM receipts WHERE awb=? AND action=? AND seq>? AND {_ok_clause()}", (awb, action, seq)).fetchone() is not None
+
+
+def terminal_done(awb: str) -> str | None:
+    """'rto' or 'opt-out' if one already succeeded for this shipment, else None."""
+    with conn() as c:
+        r = c.execute(f"SELECT action FROM receipts WHERE awb=? AND action IN ('rto','opt-out') AND {_ok_clause()} LIMIT 1", (awb,)).fetchone()
+    return r[0] if r else None
+
+
+def last_ok_payload(awb: str, action: str) -> dict | None:
+    with conn() as c:
+        r = c.execute(f"SELECT payload FROM receipts WHERE awb=? AND action=? AND {_ok_clause()} ORDER BY seq DESC LIMIT 1", (awb, action)).fetchone()
+    return jl(r[0]) if r else None
