@@ -1,4 +1,5 @@
 """HTTP surface: customer chat, the judges' eval hooks, the ops console API, and the NDR poller."""
+import itertools
 import logging
 import secrets
 import threading
@@ -23,19 +24,39 @@ security = HTTPBasic()
 
 
 # ------------------------------------------------------------------------------------------------ startup / poller
+_poll_lock = threading.Lock()
+_cursor = {"page": 1, "last": None}
+PAGES_PER_POLL = 3  # the TMS allows 30 requests a minute per key: never walk the whole queue in one go
+
+
 def _poll_once() -> dict:
+    """Take a few pages of open NDRs, start conversations for the new ones, then run reminders. Remembers where it stopped."""
     key = config.tms_api_key()
     if not key:
         return {"skipped": "no TMS_API_KEY"}
-    tms, started = TMS(key), 0
-    for ndr in tms.iter_ndr("open"):
-        if started >= config.poll_batch():
-            break
-        if db.find_active_conv_for_awb(ndr["awb"], key):
-            continue
-        agent.start(ndr, key, channel="web")
-        started += 1
-    return {"started": started, **agent.sweep()}
+    if not _poll_lock.acquire(blocking=False):
+        return {"skipped": "a poll is already running"}
+    try:
+        tms, started, pages, seen = TMS(key), 0, 0, 0
+        page = _cursor["page"]
+        try:
+            while pages < PAGES_PER_POLL and started < config.poll_batch():
+                items = list(itertools.islice(tms.iter_ndr("open", start_page=page), 50))
+                if not items:
+                    page = 1  # reached the end: wrap round
+                    break
+                for ndr in items:
+                    seen += 1
+                    if started < config.poll_batch() and not db.find_active_conv_for_awb(ndr["awb"], key):
+                        agent.start(ndr, key, channel="web")
+                        started += 1
+                page, pages = page + 1, pages + 1
+        finally:
+            _cursor["page"] = page
+        _cursor["last"] = {"started": started, "seen": seen, "at": clock.now_iso()}
+        return {"started": started, "seen": seen, "next_page": page, **agent.sweep()}
+    finally:
+        _poll_lock.release()
 
 
 def _loop():
@@ -231,7 +252,8 @@ def c_metrics(_=Depends(ops)):
 
 @app.post("/api/console/poll")
 def c_poll(_=Depends(ops)):
-    return _poll_once()
+    threading.Thread(target=lambda: log.info("manual poll: %s", _poll_once()), daemon=True).start()  # returns at once; the list refreshes itself
+    return {"started_in_background": True, "last": _cursor["last"]}
 
 
 @app.get("/healthz")

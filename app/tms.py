@@ -150,8 +150,8 @@ class TMS:
             self.sleep(self._backoff(failures - 1))
 
     # ------------------------------------------------------------------ reads
-    def iter_ndr(self, status: str = "open", per_page: int = 50) -> Iterator[dict]:
-        page: int | None = 1
+    def iter_ndr(self, status: str = "open", per_page: int = 50, start_page: int = 1) -> Iterator[dict]:
+        page: int | None = start_page
         seen_pages = 0
         while page and seen_pages < 500:
             data = self._request("GET", "/v1/ndr", params={"status": status, "page": page, "per_page": per_page})
