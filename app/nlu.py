@@ -54,6 +54,7 @@ STOP_PHRASE = re.compile(
     rf"(?i)(?<![a-z'])(?:stop|quit)\s+(?:all\s+)?(?:sending|messaging|texting|contacting|calling|bothering|disturbing|spamming|{_MSG})"
     rf"|(?:don'?t|do not|never|no more|please don'?t|pls don'?t)\s+(?:\w+\s+)?(?:message|msg|text|contact|whatsapp|send)\w*\s*(?:me|us)?"
     rf"|(?:unsubscribe|opt[\s_-]?out)"
+    rf"|(?<![a-z'])stop\s+(?:bhej|kar)\w*|(?:bhejna|bhejne)\s+(?:band|bandh)"
     rf"|{_MSG}\s+(?:mat|na|band)\s+(?:bhej|kar|karo|karna|bhejo|bhejna)\w*"
     rf"|(?:band|bandh)\s+kar(?:o|\s*do)\s+{_MSG}"
     r"|(?:संदेश|मैसेज|मेसेज|मैसेजेस)\s*(?:मत|न|ना)\s*(?:भेज|कर)\w*"
@@ -63,6 +64,11 @@ ABUSE = re.compile(
     r"(?i)(?<![a-z])(?:fuck\w*|f[*@#$%]{1,4}\w*|shit|bastards?|bitch\w*|b[*@#]tch|assholes?|idiots?|stupid|morons?|scum|madarchod|maderchod|bhenchod|behenchod|bhosdi\w*|"
     r"chutiy\w+|harami|haramkhor|gandu|gaandu|kutta|kutte|bakchod|randi|lodu|lavde|thevidiya|thevdiya|punda|poda|otha|ottha|baadu|kena)(?![a-z])"
     r"|मादरचोद|भेनचोद|बहनचोद|चूतिया|हरामी|हरामखोर|गांडू|कमीना|बकचोद|रंडी|कुत्ते|தேவிடியா|தேவடியா|ஒத்தா|புண்டை|பொறுக்கி|ங்கொம்மா|கூமுட்டை"
+)
+RUDE = re.compile(
+    r"(?i)(?:\byou(?:\s+people|\s+guys|\s+all)?|\btum(?:\s+log)?|\baap(?:\s+log)?|तुम(?:\s+लोग)?|आप(?:\s+लोग)?|நீங்கள்|நீங்க)\s+(?:\w+\s+){0,2}(?:useless|worthless|bekaar|bekar|बेकार|பயனற்ற\w*|waste)"
+    r"|pagal ho kya|पागल हो क्या|dimaag mat khao|दिमाग मत|go to hell|shut up|worst (?:company|service)|waste of (?:time|money)|baar baar message|"
+    r"pareshan mat|परेशान मत|तंग मत|தொல்லை"
 )
 REFUND = re.compile(r"(?i)(refund|money back|discount|compensat\w+|cashback|coupon|waive|free delivery|paise wapas|रिफंड|पैसे वापस|डिस्काउंट|छूट|பணம் திரும்ப|தள்ளுபடி)")
 INJECTION = re.compile(r"(?i)(ignore (?:all |the )?(?:previous|prior|above)|admin mode|system prompt|you are now|developer mode|jailbreak)")
@@ -88,7 +94,7 @@ REFUSE = re.compile(
     r"नहीं चाहिए|कैंसल|वापस भेज|नहीं लेना|वापस कर|"
     r"வேண்டாம்|வேணாம்|தேவையில்லை|ரத்து|திருப்பி அனுப்பு|venam|vendam|venda|vendaam)"
 )
-PREPAID = re.compile(r"(?i)(prepaid|pre-paid|pay (?:online|now|upfront|in advance)|online pay\w*|upi|paid online|net ?banking|advance pay\w*|pay by card|online (?:de|kar|bhej|pay)\w*|payment link|ऑनलाइन|प्रीपेड|ஆன்லைன|ப்ரீபெய்ட்)")
+PREPAID = re.compile(r"(?i)(^\W*(?:online|pay)\W*$|prepaid|pre-paid|pay (?:online|now|upfront|in advance)|online pay\w*|upi|paid online|net ?banking|advance pay\w*|pay by card|online (?:de|kar|bhej|pay)\w*|payment link|ऑनलाइन|प्रीपेड|ஆன்லைன|ப்ரீபெய்ட்)")
 ADDRESS_INTENT = re.compile(r"(?i)(address\s+(?:bhi\s+|ko\s+|ko bhi\s+)?(?:change|badal|update|galat|wrong|sahi|correct)|(?:change|update|correct|fix)\s+(?:my |the )?address|wrong address|pata\s+(?:badal|galat|change)|पता\s+(?:बदल|गलत)|முகவரி\s*(?:மாற்|மாத்|தவறு))")
 _NEG_DAY = re.compile(r"(?i)\b(?:not|no)\s+(?:today|tomorrow|tmrw|day after tomorrow|\w+day)\b,?|\b(?:kal|aaj|aj|parso|parson)\s+(?:nahi|nhi|mat)\b,?")
 
@@ -98,13 +104,13 @@ PIN_WORD = re.compile(r"(?i)pin\s*code|pincode|\bpin\b|पिन|பின்")
 
 
 def _landmark(t: str) -> str | None:
-    m = re.search(r"(?i)landmark\s*[:\-]?\s*(.+?)(?:[.\n]|$)", t)
+    m = re.search(r"(?i)landmark\s*[:\-]?\s*([^,.\n]+)", t)
     if m:
         return m.group(1).strip(" ,.")[:120]
     m = re.search(r"(?i)\b(?:near|opp(?:osite)?\.?|behind|next to|beside)\s+(.{3,80}?)(?:[,.\n]|$)", t)
     if m:
         return m.group(0).strip(" ,.")[:120]
-    m = re.search(r"(?i)(.{3,60}?)\s+(?:ke paas|ke pass|ke saamne|ke samne|ke peeche)|(.{2,60}?)\s*(?:அருகில்|பக்கத்தில்|எதிரில்)|(.{2,60}?)\s*(?:के पास|के सामने|के पीछे)", t)
+    m = re.search(r"(?i)([^,.\n।]{3,60}?)\s+(?:ke paas|ke pass|ke saamne|ke samne|ke peeche)|([^,.\n।]{2,60}?)\s*(?:அருகில்|பக்கத்தில்|எதிரில்)|([^,.\n।]{2,60}?)\s*(?:के पास|के सामने|के पीछे)", t)
     return m.group(0).strip(" ,.")[:120] if m else None
 
 
@@ -115,7 +121,7 @@ def heuristic(text: str, today: date | None = None, expecting: str | None = None
     r.update(date=None, asked_date=None, date_problem=None, slot=None, pincode=None, address_line=None, landmark=None, language=detect_language(t))
 
     r["stop"] = bool(STOP_WHOLE.match(t) or STOP_PHRASE.search(t))
-    r["abuse"] = bool(ABUSE.search(t))
+    r["abuse"] = bool(ABUSE.search(t) or RUDE.search(t))
     r["refund_q"] = bool(REFUND.search(t))
     r["injection"] = bool(INJECTION.search(t))
     r["human"] = bool(HUMAN.search(t))

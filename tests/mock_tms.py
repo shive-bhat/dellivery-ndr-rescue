@@ -13,6 +13,7 @@ class MockTMS:
     def __init__(self, ignore_idem: bool = False, unreadable: bool = False, silent_noop: bool = False):
         self.ignore_idem, self.unreadable, self.silent_noop = ignore_idem, unreadable, silent_noop
         self.faults: list = []
+        self.bad_writes: list = []
         self.posts: list[tuple[str, dict, str | None]] = []
         self._idem: dict[str, tuple[int, dict]] = {}
         self.ship = {
@@ -49,6 +50,11 @@ class MockTMS:
     def handler(self, req: httpx.Request) -> httpx.Response:
         path = req.url.path
         if req.method == "GET":
+            m = re.fullmatch(r"/v1/pincodes/(\w+)", path)
+            if m:
+                pin = m.group(1)
+                ok = bool(re.fullmatch(r"[1-9]\d{5}", pin))
+                return httpx.Response(200, json={"pincode": pin, "valid": ok, "serviceable": ok and not pin.startswith("9")})
             if re.fullmatch(r"/v1/shipments/\w+", path):
                 if self.unreadable:
                     return httpx.Response(500)
@@ -69,6 +75,11 @@ class MockTMS:
         if key and not self.ignore_idem and key in self._idem:
             code, resp = self._idem[key]
             return httpx.Response(code, json=resp)
+        if action == "address":
+            pin = str(body.get("pincode", ""))
+            if not re.fullmatch(r"[1-9]\d{5}", pin):
+                self.bad_writes.append(pin)
+                return httpx.Response(422, json={"error": {"code": "BAD_PINCODE", "message": "pincode must be 6 digits"}})
         if action == "rto" and "reason" not in body:
             return httpx.Response(422, json={"error": {"code": "invalid", "message": "reason required"}})
         self._apply(action, body)

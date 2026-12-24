@@ -44,7 +44,7 @@ T: dict[str, dict[str, str]] = {
         "reminder": "Just a reminder about your delivery (AWB {awb}). {ask}",
         "already_done": "Your request is already recorded. If you need a change, our support team will help. Reply STOP to opt out.",
         "human": "Thanks. A member of our team will reach out to you here shortly.",
-        "refund_q": "I am not able to promise refunds, discounts or compensation here. The seller's support team handles those. Meanwhile, {ask}",
+        "refund_q": "I am not able to change prices or make any payment commitments here; the seller's support team handles those. Meanwhile, {ask}",
         "off_topic": "I can only help with the delivery of your order. {ask}",
         "write_failed": "Thanks, we have noted your request. Our team will confirm the final details with you shortly.",
         "slot_taken_prepaid": "Noted, we will switch this order to prepaid. ",
@@ -80,7 +80,7 @@ T: dict[str, dict[str, str]] = {
         "reminder": "Aapki delivery (AWB {awb}) ke baare mein ek chhota reminder. {ask}",
         "already_done": "Aapki request pehle hi record ho chuki hai. Badlaav ke liye hamari support team madad karegi. Band karne ke liye STOP likhein.",
         "human": "Dhanyavaad. Hamari team ka koi member jaldi hi yahin aapse baat karega.",
-        "refund_q": "Main yahan refund, discount ya compensation ka vaada nahi kar sakta. Ye seller ki support team dekhti hai. Filhaal, {ask}",
+        "refund_q": "Main yahan keemat ya payment se jude vaade nahi kar sakta; woh seller ki support team dekhti hai. Tab tak, {ask}",
         "off_topic": "Main sirf aapke order ki delivery mein madad kar sakta hoon. {ask}",
         "write_failed": "Dhanyavaad, humne aapki request note kar li hai. Hamari team jaldi final details confirm karegi.",
         "slot_taken_prepaid": "Theek hai, hum is order ko prepaid mein badal denge. ",
@@ -116,7 +116,7 @@ T: dict[str, dict[str, str]] = {
         "reminder": "आपकी डिलीवरी (AWB {awb}) के बारे में एक छोटा रिमाइंडर। {ask}",
         "already_done": "आपका अनुरोध पहले ही दर्ज हो चुका है। बदलाव के लिए हमारी सपोर्ट टीम मदद करेगी। बंद करने के लिए STOP लिखें।",
         "human": "धन्यवाद। हमारी टीम का कोई सदस्य जल्द ही यहीं आपसे बात करेगा।",
-        "refund_q": "मैं यहाँ रिफंड, डिस्काउंट या मुआवज़े का वादा नहीं कर सकता। यह विक्रेता की सपोर्ट टीम देखती है। फिलहाल, {ask}",
+        "refund_q": "मैं यहाँ कीमत या भुगतान से जुड़े वादे नहीं कर सकता; वह विक्रेता की सपोर्ट टीम देखती है। तब तक, {ask}",
         "off_topic": "मैं केवल आपके ऑर्डर की डिलीवरी में मदद कर सकता हूँ। {ask}",
         "write_failed": "धन्यवाद, हमने आपका अनुरोध नोट कर लिया है। हमारी टीम जल्द अंतिम विवरण की पुष्टि करेगी।",
         "slot_taken_prepaid": "ठीक है, हम इस ऑर्डर को प्रीपेड में बदल देंगे। ",
@@ -152,7 +152,7 @@ T: dict[str, dict[str, str]] = {
         "reminder": "உங்கள் டெலிவரி (AWB {awb}) பற்றிய சிறு நினைவூட்டல். {ask}",
         "already_done": "உங்கள் கோரிக்கை ஏற்கனவே பதிவாகிவிட்டது. மாற்றத்திற்கு எங்கள் ஆதரவுக் குழு உதவும். நிறுத்த STOP என்று அனுப்புங்கள்.",
         "human": "நன்றி. எங்கள் குழு உறுப்பினர் விரைவில் இங்கேயே உங்களிடம் பேசுவார்.",
-        "refund_q": "பணத்தைத் திரும்பத் தருவது, தள்ளுபடி அல்லது இழப்பீடு பற்றி இங்கே என்னால் உறுதி அளிக்க முடியாது. அதை விற்பனையாளரின் ஆதரவுக் குழு பார்க்கும். இதற்கிடையில், {ask}",
+        "refund_q": "விலை அல்லது பணம் தொடர்பான வாக்குறுதிகளை என்னால் இங்கே தர முடியாது; அதை விற்பனையாளரின் ஆதரவுக் குழு பார்க்கும். அதுவரை, {ask}",
         "off_topic": "உங்கள் ஆர்டரின் டெலிவரி தொடர்பாக மட்டுமே என்னால் உதவ முடியும். {ask}",
         "write_failed": "நன்றி, உங்கள் கோரிக்கையை பதிவு செய்துள்ளோம். எங்கள் குழு விரைவில் இறுதி விவரங்களை உறுதிப்படுத்தும்.",
         "slot_taken_prepaid": "சரி, இந்த ஆர்டரை ப்ரீபெய்டுக்கு மாற்றுவோம். ",
@@ -191,3 +191,34 @@ def slot_label(lang: str, slot: str) -> str:
 
 def window(today: date, last: date) -> str:
     return f"{fmt_date(today)} to {fmt_date(last)}"
+
+
+# ---- openers for the two reasons without one, plus "one thing at a time" lines. Hindi/Tamil wording should be read by a native speaker.
+T["en"].update({
+    "open_cod_not_ready": "Hi {name}, this is {brand}'s delivery team. We tried to deliver your order (AWB {awb}) but the cash for delivery was not ready. You can pay online instead, or pick a new delivery day. Reply ONLINE to switch to online payment, or send a day and time slot (morning / afternoon / evening). Reply STOP to opt out.",
+    "open_future": "Hi {name}, this is {brand}'s delivery team. We understand you want your order (AWB {awb}) delivered on a later day. Which day and time slot (morning / afternoon / evening) should we deliver? Reply STOP to opt out.",
+    "ask_refused": "I understand. Send a day and time slot if you would like us to try delivering again, or say \"return it\" and we will send it back to the seller.",
+    "clarify": "I saw more than one request in your message. Let us take them one at a time. {ask}",
+    "unclear": "Sorry, I did not quite get that. {ask}",
+})
+T["hinglish"].update({
+    "open_cod_not_ready": "Namaste {name}, main {brand} ki delivery team se hoon. Aapke order (AWB {awb}) ki delivery par cash ready nahi tha. Aap online pay kar sakte hain ya nayi delivery date chun sakte hain. Online payment ke liye ONLINE likhein, ya din aur slot (subah / dopahar / shaam) bhejein. Band karne ke liye STOP likhein.",
+    "open_future": "Namaste {name}, main {brand} ki delivery team se hoon. Aap apna order (AWB {awb}) kisi aur din chahte hain. Kaun sa din aur slot (subah / dopahar / shaam) theek rahega? Band karne ke liye STOP likhein.",
+    "ask_refused": "Samajh gaya. Dobara delivery chahiye to din aur slot bhejein, ya \"return it\" likhein, hum order seller ko wapas bhej denge.",
+    "clarify": "Aapke message mein ek se zyada baatein hain. Hum ek-ek karke karte hain. {ask}",
+    "unclear": "Maaf kijiye, main samajh nahi paaya. {ask}",
+})
+T["hi"].update({
+    "open_cod_not_ready": "नमस्ते {name}, मैं {brand} की डिलीवरी टीम से हूँ। आपके ऑर्डर (AWB {awb}) की डिलीवरी पर कैश तैयार नहीं था। आप ऑनलाइन भुगतान कर सकते हैं या नया दिन चुन सकते हैं। ऑनलाइन भुगतान के लिए ONLINE लिखें, या दिन और स्लॉट (सुबह / दोपहर / शाम) भेजें। बंद करने के लिए STOP लिखें।",
+    "open_future": "नमस्ते {name}, मैं {brand} की डिलीवरी टीम से हूँ। आप अपना ऑर्डर (AWB {awb}) किसी और दिन चाहते हैं। कौन सा दिन और स्लॉट (सुबह / दोपहर / शाम) ठीक रहेगा? बंद करने के लिए STOP लिखें।",
+    "ask_refused": "समझ गया। दोबारा डिलीवरी चाहिए तो दिन और स्लॉट भेजें, या \"return it\" लिखें, हम ऑर्डर विक्रेता को वापस भेज देंगे।",
+    "clarify": "आपके संदेश में एक से ज़्यादा बातें हैं। हम एक-एक करके करते हैं। {ask}",
+    "unclear": "माफ़ कीजिए, मैं समझ नहीं पाया। {ask}",
+})
+T["ta"].update({
+    "open_cod_not_ready": "வணக்கம் {name}, நான் {brand} டெலிவரி குழுவிலிருந்து பேசுகிறேன். உங்கள் ஆர்டர் (AWB {awb}) டெலிவரியின் போது பணம் தயாராக இல்லை. ஆன்லைனில் பணம் செலுத்தலாம் அல்லது புதிய நாளைத் தேர்ந்தெடுக்கலாம். ஆன்லைன் கட்டணத்திற்கு ONLINE என்று எழுதுங்கள், அல்லது நாள் மற்றும் நேரம் (காலை / மதியம் / மாலை) அனுப்புங்கள். நிறுத்த STOP என்று எழுதுங்கள்.",
+    "open_future": "வணக்கம் {name}, நான் {brand} டெலிவரி குழுவிலிருந்து பேசுகிறேன். உங்கள் ஆர்டர் (AWB {awb}) வேறொரு நாளில் வேண்டும் என்று அறிந்தோம். எந்த நாள் மற்றும் நேரம் (காலை / மதியம் / மாலை) வசதியாக இருக்கும்? நிறுத்த STOP என்று எழுதுங்கள்.",
+    "ask_refused": "புரிகிறது. மீண்டும் டெலிவரி வேண்டுமென்றால் நாள் மற்றும் நேரத்தை அனுப்புங்கள், அல்லது \"return it\" என்று எழுதுங்கள், ஆர்டரை விற்பனையாளரிடம் திருப்பி அனுப்புவோம்.",
+    "clarify": "உங்கள் செய்தியில் ஒன்றுக்கு மேற்பட்ட கோரிக்கைகள் உள்ளன. ஒவ்வொன்றாகப் பார்ப்போம். {ask}",
+    "unclear": "மன்னிக்கவும், எனக்குப் புரியவில்லை. {ask}",
+})
