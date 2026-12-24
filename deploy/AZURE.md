@@ -5,7 +5,7 @@
    - Image: Ubuntu Server 24.04 LTS. Size: Standard_B1s (1 GB). B2s if you want headroom.
    - Auth: SSH public key. Inbound ports: 22, 80, 443.
 2. After it is created: VM -> Overview -> DNS name -> set a label, e.g. `ndr-shive`.
-   Your hostname becomes `ndr-shive.centralindia.cloudapp.azure.com` (free, no DuckDNS needed).
+   Your hostname becomes `ndr-shive.indiasouthcentral.cloudapp.azure.com` (free, no DuckDNS needed).
 3. Networking: set the public IP to Static so the address survives a stop/start.
 4. `ssh azureuser@<hostname>`, then:
    git clone https://github.com/shive-bhat/dellivery-ndr-rescue && cd dellivery-ndr-rescue
