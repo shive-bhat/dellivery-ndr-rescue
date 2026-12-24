@@ -201,9 +201,11 @@ def find_active_conv_for_awb(awb: str, tms_key: str | None = None) -> dict | Non
 def list_convs(state: str | None = None, reason: str | None = None, language: str | None = None, q: str | None = None, limit: int = 200) -> list[dict]:
     sql, args = "SELECT * FROM conversations WHERE 1=1", []
     if state == "active":
-        sql += " AND state IN ('verify_order','collecting','confirming','confirming_rto','needs_human')"
+        sql += " AND state IN ('opened','collecting','confirming')"
     elif state == "human":
-        sql += " AND (human_takeover=1 OR state='needs_human')"
+        sql += " AND (human_takeover=1 OR state='handoff')"
+    elif state == "done":
+        sql += " AND state IN ('done','closed')"
     elif state:
         sql += " AND state=?"
         args.append(state)

@@ -60,9 +60,9 @@ def test_timeline_is_per_awb_and_ordered(tmpdb):
 
 def test_list_filters_and_hides_secrets(tmpdb):
     _conv(tmpdb, "c1", "A1")
-    tmpdb.create_conv("c2", "A2", state="needs_human", reason="ADDRESS_ISSUE", language="ta", customer_name="Asha")
-    tmpdb.create_conv("c3", "A3", state="resolved", reason="ADDRESS_ISSUE", language="en", human_takeover=1)
-    assert {c["id"] for c in tmpdb.list_convs(state="active")} == {"c1", "c2"}
+    tmpdb.create_conv("c2", "A2", state="handoff", reason="ADDRESS_ISSUE", language="ta", customer_name="Asha")
+    tmpdb.create_conv("c3", "A3", state="done", reason="ADDRESS_ISSUE", language="en", human_takeover=1)
+    assert {c["id"] for c in tmpdb.list_convs(state="active")} == {"c1"}
     assert {c["id"] for c in tmpdb.list_convs(state="human")} == {"c2", "c3"}
     assert [c["id"] for c in tmpdb.list_convs(reason="ADDRESS_ISSUE", language="ta")] == ["c2"]
     assert [c["id"] for c in tmpdb.list_convs(q="Asha")] == ["c2"]

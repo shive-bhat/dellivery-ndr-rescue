@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dellivery delivery help</title>
+<style>
+:root{--bg:#f4f1ea;--ink:#1d2320;--me:#1f6f54;--bot:#fff;--line:#d9d4c7}
+*{box-sizing:border-box}body{margin:0;font:16px/1.4 system-ui,sans-serif;background:var(--bg);color:var(--ink);display:flex;flex-direction:column;height:100dvh}
+header{padding:12px 16px;background:var(--ink);color:#fff;font-weight:600}header small{display:block;font-weight:400;opacity:.7}
+#log{flex:1;overflow:auto;padding:16px;display:flex;flex-direction:column;gap:8px}
+.m{max-width:80%;padding:9px 12px;border-radius:14px;white-space:pre-wrap;border:1px solid var(--line)}
+.bot{background:var(--bot);align-self:flex-start}.me{background:var(--me);color:#fff;align-self:flex-end;border-color:var(--me)}.human{background:#fff3cd;align-self:flex-start}
+form{display:flex;gap:8px;padding:10px;border-top:1px solid var(--line);background:#fff}
+input{flex:1;padding:11px;border:1px solid var(--line);border-radius:10px;font:inherit}button{padding:11px 16px;border:0;border-radius:10px;background:var(--me);color:#fff;font:inherit;cursor:pointer}
+#start{padding:24px;display:flex;flex-direction:column;gap:10px;max-width:420px;margin:auto}
+</style></head><body>
+<header>Dellivery <small>Help with your delivery</small></header>
+<div id="start"><label for="awb">Enter your AWB / tracking number</label><input id="awb" autocomplete="off"><button id="go">Start</button><div id="err" role="alert"></div></div>
+<div id="log" hidden></div>
+<form id="f" hidden><input id="t" autocomplete="off" aria-label="Your message" maxlength="2000"><button>Send</button></form>
+<script>
+let cid=null,last=0;const $=i=>document.getElementById(i);
+function add(text,cls){const d=document.createElement('div');d.className='m '+cls;d.textContent=text;$('log').appendChild(d);$('log').scrollTop=1e9}
+async function post(u,b){const r=await fetch(u,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(b)});if(!r.ok)throw new Error((await r.json().catch(()=>({}))).detail||r.status);return r.json()}
+$('go').onclick=async()=>{try{const r=await post('/api/chat/start',{awb:$('awb').value});cid=r.conversation_id;$('start').hidden=true;$('log').hidden=false;$('f').hidden=false;r.messages.forEach(m=>add(m.text,'bot'));poll()}catch(e){$('err').textContent='Could not start: '+e.message}};
+$('f').onsubmit=async e=>{e.preventDefault();const t=$('t').value.trim();if(!t)return;$('t').value='';add(t,'me');try{const r=await post(`/api/chat/${cid}/message`,{text:t});r.messages.forEach(m=>add(m.text,'bot'))}catch(e){add('Something went wrong, please try again.','bot')}};
+// messages that arrive without a customer turn (reminder, ops reply)
+async function poll(){try{const r=await (await fetch(`/api/chat/${cid}/messages?after=${last}`)).json();for(const m of r.messages){last=m.id;if(m.from==='human')add(m.text,'human')}}catch(e){}setTimeout(poll,4000)}
+</script></body></html>

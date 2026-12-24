@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dellivery NDR console</title>
+<style>
+:root{--ink:#1d2320;--line:#d9d4c7;--bg:#f4f1ea;--ok:#1f6f54;--warn:#a15c00}
+*{box-sizing:border-box}body{margin:0;font:14px/1.4 system-ui,sans-serif;background:var(--bg);color:var(--ink)}
+header{background:var(--ink);color:#fff;padding:10px 16px;display:flex;gap:16px;align-items:center}header b{font-size:16px}
+#kpi{display:flex;gap:10px;flex-wrap:wrap;padding:12px 16px}.k{background:#fff;border:1px solid var(--line);border-radius:10px;padding:8px 12px;min-width:120px}.k b{display:block;font-size:20px}.k span{font-size:12px;opacity:.7}
+main{display:grid;grid-template-columns:minmax(320px,1fr) 1.4fr;gap:12px;padding:0 16px 16px}
+.panel{background:#fff;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.filters{display:flex;gap:6px;padding:8px;border-bottom:1px solid var(--line);flex-wrap:wrap}select,input,button,textarea{font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:#fff}
+button{cursor:pointer;background:var(--ink);color:#fff;border:0}button.alt{background:#fff;color:var(--ink);border:1px solid var(--line)}
+#list{max-height:70vh;overflow:auto}.row{padding:8px 10px;border-bottom:1px solid var(--line);cursor:pointer}.row:hover,.row.sel{background:#f0ece0}.row small{opacity:.7}
+.tag{display:inline-block;padding:1px 7px;border-radius:99px;background:#e6efe9;color:var(--ok);font-size:12px}.tag.h{background:#fdecc8;color:var(--warn)}
+#detail{padding:12px;max-height:80vh;overflow:auto}.msg{padding:6px 10px;border-radius:10px;margin:4px 0;max-width:85%;white-space:pre-wrap}.in{background:#e6efe9}.out{background:#f1f1f1}.human{background:#fff3cd}
+h3{margin:14px 0 6px;font-size:13px;text-transform:uppercase;letter-spacing:.04em;opacity:.7}.tl{font-size:13px;border-left:3px solid var(--line);padding-left:8px;margin:2px 0}
+details{font-size:12px;opacity:.85}
+</style></head><body>
+<header><b>Dellivery NDR console</b><span id="who"></span><button class="alt" id="poll">Fetch new NDRs</button></header>
+<div id="kpi"></div>
+<main>
+ <section class="panel"><div class="filters">
+  <select id="fs"><option value="">all states</option><option value="active">active</option><option value="human">needs human</option><option value="done">done</option><option value="handoff">handoff</option></select>
+  <select id="fr"><option value="">all reasons</option><option>CUSTOMER_NOT_REACHABLE</option><option>ADDRESS_ISSUE</option><option>FUTURE_DELIVERY_REQUESTED</option><option>CUSTOMER_REFUSED</option><option>COD_NOT_READY</option></select>
+  <select id="fl"><option value="">all languages</option><option>en</option><option>hi</option><option>hinglish</option><option>ta</option></select>
+  <input id="fq" placeholder="AWB or name"></div><div id="list"></div></section>
+ <section class="panel" id="detail">Pick a conversation.</section>
+</main>
+<script>
+const $=i=>document.getElementById(i);let cur=null;
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+async function api(u,o){const r=await fetch(u,o);if(!r.ok)throw new Error(r.status);return r.json()}
+const post=(u,b)=>api(u,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(b||{})});
+async function kpi(){const m=await api('/api/console/metrics'),c=m.cost;
+ const k=[['Contacted',m.contacted],['Resolved',m.resolved],['Rescued %',m.rescued_pct+'%'],['Median min to resolve',m.median_minutes_to_resolve??'-'],['With ops',m.handed_to_ops],['₹ per rescue',(c.inr_per_rescue??'-')+' (target <10)']];
+ $('kpi').innerHTML=k.map(([a,b])=>`<div class="k"><b>${esc(b)}</b><span>${a}</span></div>`).join('')+`<details class="k"><summary>How these are counted</summary>${Object.entries(m.definitions).map(([a,b])=>`<div><b style="display:inline;font-size:12px">${a}</b>: ${esc(b)}</div>`).join('')}</details>`}
+async function list(){const p=new URLSearchParams();for(const [k,i] of [['state','fs'],['reason','fr'],['language','fl'],['q','fq']])if($(i).value)p.set(k,$(i).value);
+ const r=await api('/api/console/conversations?'+p);$('list').innerHTML=r.conversations.map(c=>`<div class="row ${c.id===cur?'sel':''}" data-id="${c.id}"><b>${esc(c.awb)}</b> ${esc(c.customer_name||'')} <span class="tag ${c.state==='handoff'?'h':''}">${esc(c.outcome||c.state)}</span><br><small>${esc(c.reason)} · ${esc(c.language)} · ${esc(c.brand||'')}</small></div>`).join('')||'<div class="row">Nothing here.</div>';
+ document.querySelectorAll('.row[data-id]').forEach(e=>e.onclick=()=>open(e.dataset.id))}
+async function open(id){cur=id;const d=await api('/api/console/conversations/'+id),c=d.conversation;
+ $('detail').innerHTML=`<b>${esc(c.awb)}</b> <span class="tag">${esc(c.outcome||c.state)}</span> <small>${esc(c.phone_masked)}</small>
+ <p>${esc(d.handoff_summary)}</p>
+ <button id="tk">Take over</button> <button class="alt" id="rl">Hand back to bot</button>
+ <h3>Conversation</h3>${d.messages.map(m=>`<div class="msg ${m.direction}">${esc(m.text)}</div>`).join('')}
+ <div style="display:flex;gap:6px;margin-top:6px"><textarea id="rt" rows="2" style="flex:1" placeholder="Reply as ops"></textarea><button id="rs">Send</button></div>
+ <h3>Shipment timeline (what happened, in order)</h3>${d.timeline.map(t=>`<div class="tl"><b>${esc(t.kind)}</b> <small>${esc(t.created_at)}</small> ${esc(JSON.stringify(t.detail))}</div>`).join('')||'-'}
+ <h3>TMS write receipts</h3>${d.receipts.map(r=>`<div class="tl"><b>${esc(r.action)}</b> ${esc(r.status)} <small>${esc(r.created_at||'')}</small></div>`).join('')||'-'}`;
+ $('tk').onclick=async()=>{await post(`/api/console/conversations/${id}/takeover`);open(id);list()};
+ $('rl').onclick=async()=>{await post(`/api/console/conversations/${id}/release`);open(id);list()};
+ $('rs').onclick=async()=>{const t=$('rt').value.trim();if(!t)return;try{await post(`/api/console/conversations/${id}/reply`,{text:t})}catch(e){alert('Not sent: '+e.message)}open(id)}}
+$('poll').onclick=async()=>{await post('/api/console/poll');refresh()};
+['fs','fr','fl'].forEach(i=>$(i).onchange=list);$('fq').oninput=list;
+async function refresh(){try{await Promise.all([kpi(),list()]);if(cur&&!document.activeElement?.matches('textarea'))open(cur)}catch(e){}}
+refresh();setInterval(refresh,5000);
+</script></body></html>

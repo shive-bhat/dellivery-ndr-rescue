@@ -58,3 +58,12 @@ def webhook_secret() -> str:
 
 def reminder_minutes() -> float:
     return float(_env("REMINDER_MINUTES", "30"))
+
+
+def msg_cost_inr() -> float:
+    """Assumed cost of one outbound customer message. WhatsApp Business conversations are not free; the brief's target is under Rs 10 per rescue."""
+    return float(_env("MSG_COST_INR", "0.80"))
+
+
+def poll_batch() -> int:
+    return int(_env("POLL_BATCH", "50"))

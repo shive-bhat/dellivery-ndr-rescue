@@ -167,7 +167,7 @@ class TMS:
         for it in items:
             if str(it.get("awb")) == str(awb):
                 return it
-        return items[0] if items else None
+        return None  # never fall back to another shipment: acting on the wrong AWB is the worst failure here
 
     def get_shipment(self, awb: str) -> dict:
         return self._request("GET", f"/v1/shipments/{awb}")
