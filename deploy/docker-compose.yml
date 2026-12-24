@@ -11,7 +11,7 @@ services:
     image: caddy:2
     ports: ["80:80", "443:443"]
     environment:
-      DOMAIN: ${DOMAIN}
+      DOMAIN: ${DOMAIN:?set DOMAIN, e.g. export DOMAIN=your-vm-name.indiasouthcentral.cloudapp.azure.com}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddydata:/data

@@ -17,3 +17,6 @@
 
 Never commit `.env`. Set a spending alert in Cost Management so credit use is visible.
 After 31 Jan, delete the resource group.
+
+## Updating later
+`git pull`, then `cd deploy && sudo DOMAIN=<your hostname> docker compose up -d --build`. Always pass DOMAIN: without it Caddy has no site name and refuses to start (compose now stops with a clear message instead).
