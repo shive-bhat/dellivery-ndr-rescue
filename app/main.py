@@ -11,7 +11,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from pydantic import BaseModel, Field
 
-from . import agent, clock, config, db, metrics
+from . import agent, clock, config, db, metrics, selftest
 from .pii import mask_phone
 from .tms import TMS, TMSError, TMSUnavailable
 
@@ -259,6 +259,21 @@ def c_metrics(_=Depends(ops)):
 def c_poll(_=Depends(ops)):
     threading.Thread(target=lambda: log.info("manual poll: %s", _poll_once()), daemon=True).start()  # returns at once; the list refreshes itself
     return {"started_in_background": True, "last": _cursor["last"]}
+
+
+@app.post("/api/console/selftest")
+def c_selftest(_=Depends(ops)):
+    return {"started": selftest.start_background()}
+
+
+@app.get("/api/console/selftest")
+def c_selftest_status(_=Depends(ops)):
+    return selftest.status()
+
+
+@app.get("/selftest")
+def selftest_page(_=Depends(ops)):
+    return FileResponse(WEB / "selftest.html")
 
 
 @app.get("/healthz")

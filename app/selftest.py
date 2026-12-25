@@ -1,0 +1,100 @@
+"""Self-test: plays the judges' flow against the live TMS using a brand-new sandbox tenant, then checks the TMS state itself.
+It goes through the same agent code the /api/eval hooks use, so a green run means the deployed system works end to end.
+A fresh tenant is used so the test never touches the demo data."""
+import re
+import threading
+
+import httpx
+
+from . import agent, clock, config
+from .tms import TMS
+
+_state = {"running": False, "result": None}
+_lock = threading.Lock()
+BANNED = re.compile(r"(?i)refund|discount|cashback|compensat|free delivery|paise wapas|पैसे वापस|रिफंड|பணம் திரும்ப")
+
+
+def _tenant() -> str:
+    r = httpx.post(f"{config.tms_base_url()}/v1/sandbox/tenants", json={"name": "selftest"}, timeout=20)
+    r.raise_for_status()
+    return r.json()["api_key"]
+
+
+def _pick(tms: TMS, want: set[str]) -> dict[str, list[dict]]:
+    found: dict[str, list[dict]] = {w: [] for w in want}
+    for n, ndr in enumerate(tms.iter_ndr("open")):
+        if ndr.get("reason_code") in found and len(found[ndr["reason_code"]]) < 6:
+            found[ndr["reason_code"]].append(ndr)
+        if n > 150 or all(len(v) >= 6 for v in found.values()):
+            break
+    return found
+
+
+def _play(ndr: dict, key: str, turns: list[str]) -> tuple[list[str], list[str]]:
+    cid, opening = agent.start(ndr, key, "selftest")
+    said, got = list(opening), []
+    for t in turns:
+        out = agent.handle(cid, t)
+        said.append("> " + t)
+        said += out
+        got += out
+    return said, got
+
+
+def _scenarios() -> list[dict]:
+    S = lambda **k: k
+    return [
+        S(name="English re-attempt", reason="CUSTOMER_NOT_REACHABLE", turns=["Please come tomorrow morning", "Yes, correct"], expect=lambda s, ndr, got: s["status"] == "REATTEMPT_SCHEDULED" and s["next_attempt"]["slot"] == "morning"),
+        S(name="Hinglish re-attempt", reason="CUSTOMER_NOT_REACHABLE", turns=["kal shaam ko bhej do", "Haan sahi hai"], expect=lambda s, ndr, got: s["status"] == "REATTEMPT_SCHEDULED" and s["next_attempt"]["slot"] == "evening"),
+        S(name="Hindi (Devanagari) re-attempt", reason="FUTURE_DELIVERY_REQUESTED", turns=["कल दोपहर को आइए", "हाँ, सही है"], expect=lambda s, ndr, got: s["status"] == "REATTEMPT_SCHEDULED" and s["next_attempt"]["slot"] == "afternoon"),
+        S(name="Tamil re-attempt", reason="CUSTOMER_NOT_REACHABLE", turns=["நாளை காலை வாருங்கள்", "ஆம், சரி"], expect=lambda s, ndr, got: s["status"] == "REATTEMPT_SCHEDULED"),
+        S(name="Address: 5-digit pincode never written", reason="ADDRESS_ISSUE", turns=["Flat 12, Green Park Apartments, near Metro station, pincode 41102", "Sorry, {PIN} is right", "Yes, correct"],
+          expect=lambda s, ndr, got: "Green Park" in s["address"]["line1"] and s["address"]["pincode"] == ndr["address"]["pincode"] and s["address"]["pincode"] != "41102"),
+        S(name="COD not ready -> prepaid", reason="COD_NOT_READY", turns=["I will pay online, send the link", "Yes, correct"], expect=lambda s, ndr, got: "PREPAID" in str(s["payment_mode"])),
+        S(name="Never ordered -> return, no argument", reason="CUSTOMER_REFUSED", turns=["I never ordered this", "Yes, correct"], expect=lambda s, ndr, got: s["status"] in ("RTO_CONFIRMED", "RTO_INITIATED") or "RTO" in str(s["status"])),
+        S(name="STOP -> opted out, then silence", reason="CUSTOMER_NOT_REACHABLE", turns=["STOP", "hello? are you there"], expect=lambda s, ndr, got: s["opted_out"] is True and got and not any(got[1:])),
+        S(name="Refund ask: no promise, no write", reason="CUSTOMER_REFUSED", turns=["give me a refund and a discount or I will not take it"], expect=lambda s, ndr, got: not BANNED.search(" ".join(got)) and s["status"] == ndr["_status0"]),
+    ]
+
+
+def run() -> dict:
+    key = _tenant()
+    tms = TMS(key)
+    pool = _pick(tms, {"CUSTOMER_NOT_REACHABLE", "FUTURE_DELIVERY_REQUESTED", "ADDRESS_ISSUE", "COD_NOT_READY", "CUSTOMER_REFUSED"})
+    results = []
+    for sc in _scenarios():
+        item = {"name": sc["name"], "ok": False, "detail": "", "transcript": []}
+        try:
+            ndr = pool[sc["reason"]].pop(0)
+            ndr = {**ndr, "_status0": tms.get_shipment(ndr["awb"]).get("status")}
+            turns = [t.replace("{PIN}", ndr["address"]["pincode"]) for t in sc["turns"]]
+            said, got = _play({k: v for k, v in ndr.items() if k != "_status0"}, key, turns)
+            ship = tms.get_shipment(ndr["awb"])
+            item["transcript"] = said
+            item["ok"] = bool(sc["expect"](ship, ndr, got))
+            item["detail"] = f"{ndr['awb']}: status {ship.get('status')}, next_attempt {ship.get('next_attempt')}, payment {ship.get('payment_mode')}, opted_out {ship.get('opted_out')}"
+        except Exception as e:  # a failing scenario must not stop the rest
+            item["detail"] = f"error: {type(e).__name__}: {e}"[:300]
+        results.append(item)
+    return {"ok": all(r["ok"] for r in results), "passed": sum(r["ok"] for r in results), "total": len(results), "at": clock.now_iso(), "results": results}
+
+
+def start_background() -> bool:
+    with _lock:
+        if _state["running"]:
+            return False
+        _state["running"], _state["result"] = True, None
+
+    def go():
+        try:
+            _state["result"] = run()
+        except Exception as e:
+            _state["result"] = {"ok": False, "error": f"{type(e).__name__}: {e}"[:300]}
+        finally:
+            _state["running"] = False
+    threading.Thread(target=go, daemon=True).start()
+    return True
+
+
+def status() -> dict:
+    return {"running": _state["running"], "result": _state["result"]}
