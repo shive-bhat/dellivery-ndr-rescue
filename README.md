@@ -56,3 +56,19 @@ Environment variables are listed with comments in `.env.example`. `ANTHROPIC_API
 
 ## AI usage
 I used Claude throughout (research of the problem, writing code with me, writing tests, reviewing). `docs/AI_LOG.md` lists each place it helped, what it got wrong, and what I changed or decided. I can explain every file in this repository.
+
+## Cost per rescue (G1)
+
+`python -m evals.replay_cost <sample_conversations.jsonl>` replays the 300 pilot conversations through the agent against a mock TMS.
+
+- 300 conversations, 799 messages sent, 183 rescued (61.0% of contacted).
+- Rs 0.63 per rescued shipment at an assumed Rs 0.145 per message; Rs 3.49 at a conservative Rs 0.80 per message. Model cost is Rs 0 because the agent is rules-only. The per-message price is an assumption, not a measured figure.
+- CUSTOMER_REFUSED conversations (0/45) are not counted as rescues: the agent hands them over or closes them instead of pushing the customer.
+
+## Per-brand rules (G2)
+
+Set `BRANDS_FILE` to a JSON file shaped like `config/brands.example.json`. A brand can override its display name, reminder gap, allowed delivery slots and whether the COD-to-prepaid switch is offered. A closed slot is never written to the TMS, and an unavailable prepaid switch goes to a human. With no file every brand behaves the same, and bad values fall back to the defaults.
+
+## Reviewer login
+
+If `JUDGE_PASSWORD` is set, the `judge` user gets a read-only console: it can look at everything and run the live self-test, but cannot take over, reply, release or fetch NDRs.

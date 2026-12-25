@@ -88,11 +88,26 @@ async def lifespan(app: FastAPI):
 app = FastAPI(title="Dellivery NDR Rescue", lifespan=lifespan, docs_url=None, redoc_url=None)
 
 
-def ops(cr: HTTPBasicCredentials = Depends(security)) -> str:
-    ok = secrets.compare_digest(cr.username.encode(), _creds["user"].encode()) and secrets.compare_digest(cr.password.encode(), _creds["pw"].encode())
-    if not ok:
-        raise HTTPException(401, "login required", headers={"WWW-Authenticate": "Basic"})
-    return cr.username
+def viewer(cr: HTTPBasicCredentials = Depends(security)) -> tuple[str, str]:
+    """Either login may look; the role decides what may change."""
+    ju, jp = config.judge_creds()
+    if secrets.compare_digest(cr.username.encode(), _creds["user"].encode()) and secrets.compare_digest(cr.password.encode(), _creds["pw"].encode()):
+        return cr.username, "admin"
+    if jp and secrets.compare_digest(cr.username.encode(), ju.encode()) and secrets.compare_digest(cr.password.encode(), jp.encode()):
+        return cr.username, "viewer"
+    raise HTTPException(401, "login required", headers={"WWW-Authenticate": "Basic"})
+
+
+def ops(who: tuple[str, str] = Depends(viewer)) -> str:
+    """Read access: both roles."""
+    return who[0]
+
+
+def admin(who: tuple[str, str] = Depends(viewer)) -> str:
+    """Anything that changes a conversation or talks to a customer: the full-access login only."""
+    if who[1] != "admin":
+        raise HTTPException(403, "read-only login")
+    return who[0]
 
 
 def _texts(msgs: list[str]) -> list[dict]:
@@ -218,7 +233,7 @@ class Reply(BaseModel):
 
 
 @app.post("/api/console/conversations/{cid}/takeover")
-def c_takeover(cid: str, who: str = Depends(ops)):
+def c_takeover(cid: str, who: str = Depends(admin)):
     conv = db.get_conv(cid)
     if not conv:
         raise HTTPException(404, "unknown conversation")
@@ -228,7 +243,7 @@ def c_takeover(cid: str, who: str = Depends(ops)):
 
 
 @app.post("/api/console/conversations/{cid}/reply")
-def c_reply(cid: str, body: Reply, who: str = Depends(ops)):
+def c_reply(cid: str, body: Reply, who: str = Depends(admin)):
     conv = db.get_conv(cid)
     if not conv:
         raise HTTPException(404, "unknown conversation")
@@ -241,7 +256,7 @@ def c_reply(cid: str, body: Reply, who: str = Depends(ops)):
 
 
 @app.post("/api/console/conversations/{cid}/release")
-def c_release(cid: str, who: str = Depends(ops)):
+def c_release(cid: str, who: str = Depends(admin)):
     conv = db.get_conv(cid)
     if not conv:
         raise HTTPException(404, "unknown conversation")
@@ -250,13 +265,18 @@ def c_release(cid: str, who: str = Depends(ops)):
     return {"ok": True}
 
 
+@app.get("/api/console/me")
+def c_me(who: tuple[str, str] = Depends(viewer)):
+    return {"user": who[0], "role": who[1]}
+
+
 @app.get("/api/console/metrics")
 def c_metrics(_=Depends(ops)):
     return metrics.compute()
 
 
 @app.post("/api/console/poll")
-def c_poll(_=Depends(ops)):
+def c_poll(_=Depends(admin)):
     threading.Thread(target=lambda: log.info("manual poll: %s", _poll_once()), daemon=True).start()  # returns at once; the list refreshes itself
     return {"started_in_background": True, "last": _cursor["last"]}
 

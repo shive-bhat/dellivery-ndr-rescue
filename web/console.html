@@ -45,11 +45,13 @@ async function open(id){cur=id;const d=await api('/api/console/conversations/'+i
  <div style="display:flex;gap:6px;margin-top:6px"><textarea id="rt" rows="2" style="flex:1" placeholder="Reply as ops"></textarea><button id="rs">Send</button></div>
  <h3>Shipment timeline (what happened, in order)</h3>${d.timeline.map(t=>`<div class="tl"><b>${esc(t.kind)}</b> <small>${esc(t.created_at)}</small> ${esc(JSON.stringify(t.detail))}</div>`).join('')||'-'}
  <h3>TMS write receipts</h3>${d.receipts.map(r=>`<div class="tl"><b>${esc(r.action)}</b> ${esc(r.status)} <small>${esc(r.created_at||'')}</small></div>`).join('')||'-'}`;
+ if(ROLE==='viewer'){['tk','rl','rs','rt'].forEach(i=>{const e=$(i);if(e)e.style.display='none'})}
  $('tk').onclick=async()=>{await post(`/api/console/conversations/${id}/takeover`);open(id);list()};
  $('rl').onclick=async()=>{await post(`/api/console/conversations/${id}/release`);open(id);list()};
  $('rs').onclick=async()=>{const t=$('rt').value.trim();if(!t)return;try{await post(`/api/console/conversations/${id}/reply`,{text:t})}catch(e){alert('Not sent: '+e.message)}open(id)}}
 $('poll').onclick=async()=>{const b=$('poll');b.disabled=true;b.textContent='Fetching...';try{await post('/api/console/poll')}catch(e){alert('Fetch failed: '+e.message)}setTimeout(()=>{b.disabled=false;b.textContent='Fetch new NDRs';refresh()},4000)};
 ['fs','fr','fl'].forEach(i=>$(i).onchange=list);$('fq').oninput=list;
 async function refresh(){try{await Promise.all([kpi(),list()]);if(cur&&!document.activeElement?.matches('textarea'))open(cur)}catch(e){}}
+let ROLE='admin';api('/api/console/me').then(m=>{ROLE=m.role;$('who').textContent=m.user+' ('+(m.role==='viewer'?'read-only':'full access')+')';if(ROLE==='viewer')$('poll').style.display='none'}).catch(()=>{});
 refresh();setInterval(refresh,5000);
 </script></body></html>

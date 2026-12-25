@@ -1,0 +1,5 @@
+{
+  "Plum": {"allowed_slots": ["morning", "afternoon"]},
+  "Bewakoof": {"prepaid_offer": false},
+  "Sugar Cosmetics": {"display_name": "Sugar", "reminder_minutes": 20}
+}

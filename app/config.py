@@ -72,3 +72,8 @@ def poll_batch() -> int:
 def auto_max_open() -> int:
     """Most unanswered auto-started conversations at any moment. Contacting a whole backlog at once is not what the brief asks for."""
     return int(_env("AUTO_MAX_OPEN", "25"))
+
+
+def judge_creds() -> tuple[str, str]:
+    """Optional read-only login for reviewers. Blank password = no judge login."""
+    return _env("JUDGE_USER", "judge"), _env("JUDGE_PASSWORD", "")

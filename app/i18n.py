@@ -222,3 +222,10 @@ T["ta"].update({
     "clarify": "உங்கள் செய்தியில் ஒன்றுக்கு மேற்பட்ட கோரிக்கைகள் உள்ளன. ஒவ்வொன்றாகப் பார்ப்போம். {ask}",
     "unclear": "மன்னிக்கவும், எனக்குப் புரியவில்லை. {ask}",
 })
+
+
+# ---- per-brand slot limits (G2). Hindi/Tamil wording should be read by a native speaker.
+T["en"]["slot_not_offered"] = "Sorry, {brand} can only deliver in these slots: {slots}. Which of these suits you?"
+T["hinglish"]["slot_not_offered"] = "Maaf kijiye, {brand} sirf in slots mein delivery karta hai: {slots}. Inmein se kaun sa theek rahega?"
+T["hi"]["slot_not_offered"] = "माफ़ कीजिए, {brand} केवल इन स्लॉट में डिलीवरी करता है: {slots}। इनमें से कौन सा ठीक रहेगा?"
+T["ta"]["slot_not_offered"] = "மன்னிக்கவும், {brand} இந்த நேரங்களில் மட்டுமே டெலிவரி செய்கிறது: {slots}. இவற்றில் எது வசதி?"

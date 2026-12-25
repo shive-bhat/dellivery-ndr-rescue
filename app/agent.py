@@ -11,7 +11,7 @@ import hashlib
 import re
 import uuid
 
-from . import clock, config, db, i18n, nlu
+from . import brands, clock, config, db, i18n, nlu
 from .pii import mask_phone
 from .tms import TMS, TMSError, TMSUnavailable
 from .writes import Writer
@@ -77,7 +77,7 @@ def start(ndr: dict, tms_key: str, channel: str = "web") -> tuple[str, list[str]
         db.add_timeline(ndr["awb"], "not_contacted_opted_out", {}, conv_id)
         return conv_id, []
     key = REASON_OPEN.get(ndr.get("reason_code"), "open_unreachable")
-    text = i18n.t(lang, key, name=(cust.get("name") or "").split(" ")[0] or "there", brand=ndr.get("brand") or "the seller", awb=ndr["awb"])
+    text = i18n.t(lang, key, name=(cust.get("name") or "").split(" ")[0] or "there", brand=brands.get(ndr.get("brand"))["display_name"] or ndr.get("brand") or "the seller", awb=ndr["awb"])
     return conv_id, _say(conv_id, [text])
 
 
@@ -271,6 +271,8 @@ def handle(conv_id: str, text: str) -> list[str]:
         _save(conv_id, conv, kind="rto", awaiting="confirm", why="never ordered" if "not_ordered" in acts else "customer refused")
         return _say(conv_id, [i18n.t(lang, "rto_confirm_q")])
     if "prepaid" in acts:
+        if not brands.get(conv.get("brand"))["prepaid_offer"]:
+            return _say(conv_id, _handoff(conv_id, conv, "handoff_prepaid_not_offered", [i18n.t(lang, "human")], "brand does not offer prepaid switch"))
         return _say(conv_id, _to_confirm(conv_id, conv, kind="prepaid"))
     if "address" in acts or col.get("kind") == "address" or (conv["reason"] == "ADDRESS_ISSUE" and col.get("awaiting") in ("address", "pincode", "landmark")):
         return _say(conv_id, _collect_address(conv_id, conv, text, a))
@@ -308,6 +310,11 @@ def _collect_slot(conv_id: str, conv: dict, a: dict) -> list[str]:
         return [i18n.t(lang, "bad_date", window=_window_text())]
     d = a["date"] or col.get("date")
     slot = a["slot"] or col.get("slot")
+    allowed = brands.get(conv.get("brand"))["allowed_slots"]
+    if slot and slot not in allowed:
+        _save(conv_id, conv, kind="reattempt", date=d, slot=None, awaiting="time" if d else "date")
+        names = ", ".join(i18n.slot_label(lang, x) for x in allowed)
+        return [i18n.t(lang, "slot_not_offered", brand=brands.get(conv.get("brand"))["display_name"] or conv.get("brand") or "we", slots=names)]
     if d and slot:
         return _to_confirm(conv_id, conv, kind="reattempt", date=d, slot=slot)
     _save(conv_id, conv, kind="reattempt", date=d, slot=slot, awaiting="time" if d else "date")
@@ -422,9 +429,9 @@ def give_up(conv_id: str) -> None:
 def sweep(now_ts: float | None = None) -> dict:
     """Called by the background loop: one reminder after REMINDER_MINUTES of silence, then hand to ops after the same again."""
     now_ts = now_ts or clock.now().timestamp()
-    gap = config.reminder_minutes() * 60
     reminded = escalated = 0
     for c in db.list_convs(limit=1000):
+        gap = (brands.get(c.get("brand"))["reminder_minutes"] or config.reminder_minutes()) * 60
         if c["state"] not in ("opened", "collecting") or c.get("human_takeover") or not c.get("last_out_ts"):
             continue
         replied_since = (c.get("last_in_ts") or 0) > c["last_out_ts"]
