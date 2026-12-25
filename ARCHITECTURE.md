@@ -48,4 +48,4 @@ Templates for every customer reply, none containing refund, discount or compensa
 - **City on address changes is a heuristic.** The TMS record keeps the old city; the agent keeps it within the same postal region, otherwise uses a named city or the last place name, and shows the city in the confirmation so the customer can correct it.
 
 ## Known gaps
-Kannada (and other languages) hand off instead of replying. WhatsApp Business is simulated by the web chat. No per-brand configuration. The TMS offers no way to cancel a re-attempt, so a customer who changes their mind later goes to ops after the first write.
+Kannada (and other languages) hand off instead of replying. WhatsApp Business is simulated by the web chat. No per-brand configuration. A customer can still change a booked slot (it becomes a new, separately keyed write), but a confirmed return or an opt-out is final in our guard and any change goes to ops.
