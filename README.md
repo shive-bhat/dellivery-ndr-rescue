@@ -10,7 +10,7 @@ Saves failed deliveries (NDRs) by talking to the customer on a WhatsApp-style ch
 2. Open the console (`/`) and watch the conversation, the shipment timeline with write receipts, and the numbers.
 3. Open `/selftest` and press the button: it plays the judging flow in four languages against a brand-new sandbox tenant and checks what changed on the TMS.
 
-**Logins.** Console: user `ops`, password is the `CONSOLE_PASSWORD` value (given to the judges in the submission form). The customer chat and the `/api/eval/*` hooks need no login. `/api/eval/*` is on only when `ENABLE_EVAL_HOOKS=1`.
+**Logins.** Console: user `ops`, password `rescue-3d3452-demo` (a demo-only password for this sandbox deployment; the data is the sandbox TMS's synthetic data, and the password is rotated after the judging window). The customer chat and the `/api/eval/*` hooks need no login. `/api/eval/*` is on only when `ENABLE_EVAL_HOOKS=1`.
 
 ## Judges' test hooks (exact shapes from the brief)
 ```
