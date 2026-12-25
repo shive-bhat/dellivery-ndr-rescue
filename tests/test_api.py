@@ -73,3 +73,22 @@ def test_stop_is_silent_and_ops_cannot_message_after(client):
     again = client.post(f"/api/eval/conversations/{cid}/messages", json={"text": "hello?"}).json()["messages"]
     assert again == []
     assert client.post(f"/api/console/conversations/{cid}/reply", json={"text": "hi"}, auth=a).status_code == 409
+
+
+def test_poller_respects_cap_and_marks_channel(tmpdb, monkeypatch):
+    monkeypatch.setenv("TMS_API_KEY", "k")
+    monkeypatch.setenv("AUTO_MAX_OPEN", "3")
+    items = [{"awb": f"P{i}", "brand": "Zest", "reason_code": "CUSTOMER_NOT_REACHABLE", "customer": {"name": "A B", "phone": f"98000{i:05d}"}, "address": {}} for i in range(10)]
+
+    class Fake:
+        def __init__(self, key): pass
+        def iter_ndr(self, status="open", per_page=50, start_page=1):
+            return iter(items if start_page == 1 else [])
+    monkeypatch.setattr(main, "TMS", Fake)
+    main._cursor.update(page=1, last=None)
+    assert main._poll_once()["started"] == 3
+    main._cursor["page"] = 1
+    r = main._poll_once()
+    assert r["started"] == 0 and "waiting" in r["skipped"]
+    with tmpdb.conn() as c:
+        assert c.execute("SELECT COUNT(*) FROM conversations WHERE channel='poll'").fetchone()[0] == 3

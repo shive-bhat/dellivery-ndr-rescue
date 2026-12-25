@@ -38,17 +38,22 @@ def _poll_once() -> dict:
         return {"skipped": "a poll is already running"}
     try:
         tms, started, pages, seen = TMS(key), 0, 0, 0
+        with db.conn() as c:
+            open_auto = c.execute("SELECT COUNT(*) FROM conversations WHERE channel='poll' AND state IN ('opened','collecting','confirming')").fetchone()[0]
+        room = max(0, config.auto_max_open() - open_auto)
+        if room == 0:
+            return {"started": 0, "skipped": f"{open_auto} auto-started conversations are still waiting for a reply", **agent.sweep()}
         page = _cursor["page"]
         try:
-            while pages < PAGES_PER_POLL and started < config.poll_batch():
+            while pages < PAGES_PER_POLL and started < min(room, config.poll_batch()):
                 items = list(itertools.islice(tms.iter_ndr("open", start_page=page), 50))
                 if not items:
                     page = 1  # reached the end: wrap round
                     break
                 for ndr in items:
                     seen += 1
-                    if started < config.poll_batch() and not db.find_active_conv_for_awb(ndr["awb"], key):
-                        agent.start(ndr, key, channel="web")
+                    if started < min(room, config.poll_batch()) and not db.find_active_conv_for_awb(ndr["awb"], key):
+                        agent.start(ndr, key, channel="poll")
                         started += 1
                 page, pages = page + 1, pages + 1
         finally:
@@ -171,7 +176,7 @@ async def webhook(request: Request, secret: str = ""):
         raise HTTPException(401, "bad secret")
     ev = await request.json()
     if isinstance(ev, dict) and ev.get("awb") and config.tms_api_key() and not db.find_active_conv_for_awb(ev["awb"], config.tms_api_key()):
-        agent.start(ev, config.tms_api_key(), "web")
+        agent.start(ev, config.tms_api_key(), "poll")
     return {"ok": True}  # the TMS drops events sometimes: the poller is the source of truth, this is only a speed-up
 
 

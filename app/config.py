@@ -67,3 +67,8 @@ def msg_cost_inr() -> float:
 
 def poll_batch() -> int:
     return int(_env("POLL_BATCH", "50"))
+
+
+def auto_max_open() -> int:
+    """Most unanswered auto-started conversations at any moment. Contacting a whole backlog at once is not what the brief asks for."""
+    return int(_env("AUTO_MAX_OPEN", "25"))
