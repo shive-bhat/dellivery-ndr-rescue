@@ -51,15 +51,18 @@ def detect_language(text: str) -> str | None:
 STOP_WHOLE = re.compile(r"(?i)^\W*(stop|stop it|stop all|stop now|please stop|unsubscribe|opt[\s_-]?out|optout|स्टॉप|बंद|ஸ்டாப்|நிறுத்து|நிறுத்துங்கள்)\W*$")
 _MSG = r"(?:messages?|msgs?|texts?|sms|whatsapp|calls?|notifications?)"
 STOP_PHRASE = re.compile(
-    rf"(?i)(?<![a-z'])(?:stop|quit)\s+(?:all\s+)?(?:sending|messaging|texting|contacting|calling|bothering|disturbing|spamming|{_MSG})"
-    rf"|(?:don'?t|do not|never|no more|please don'?t|pls don'?t)\s+(?:\w+\s+)?(?:message|msg|text|contact|whatsapp|send)\w*\s*(?:me|us)?"
-    rf"|(?:unsubscribe|opt[\s_-]?out)"
+    rf"(?i)(?<![a-z'])(?:stop|quit)\s+(?:all\s+)?(?:sending(?!\s+(?:it|this|that|the|my|them|those|these)\b)|messaging|texting|contacting|calling|bothering|disturbing|spamming|{_MSG})"
+    rf"|(?:don'?t|do not|never|no more|please don'?t|pls don'?t)\s+(?:\w+\s+)?(?:message|msg|text|contact|whatsapp)\w*(?=\s*(?:me|us|again|anymore|any more)\b|\s*[.!,]*$)"
+    rf"|(?:don'?t|do not|never|please don'?t|pls don'?t)\s+send\w*\s+(?:me\s+|us\s+)?(?:any\s+|more\s+|further\s+)*(?:{_MSG}|anything(?:\s+(?:else|more))?)"
+    rf"|no more\s+(?:\w+\s+)?{_MSG}"
+    rf"|(?:unsubscribe|opt[\s_-]?out)|(?:remove|delete) (?:me|my (?:number|details|name))\b|take me off"
     rf"|(?<![a-z'])stop\s+(?:bhej|kar)\w*|(?:bhejna|bhejne)\s+(?:band|bandh)"
     rf"|{_MSG}\s+(?:mat|na|band)\s+(?:bhej|kar|karo|karna|bhejo|bhejna)\w*"
     rf"|(?:band|bandh)\s+kar(?:o|\s*do)\s+{_MSG}"
     r"|(?:संदेश|मैसेज|मेसेज|मैसेजेस)\s*(?:मत|न|ना)\s*(?:भेज|कर)\w*"
-    r"|நிறுத்துங்கள்|நிறுத்து|மெசேஜ்\s*(?:அனுப்பாதீர்\w*|வேண்டாம்)"
+    r"|நிறுத்துங்கள்|நிறுத்து|மெசேஜ்\s*(?:அனுப்பாதீர்\w*|அனுப்ப\s*வேண்டாம்|வேண்டாம்)"
 )
+_NOT_STOP = re.compile(r"(?i)\b(?:don'?t|do not|dont|never|please don'?t|pls don'?t)\s+(?:\w+\s+)?(?:stop|quit)\b[^.,!;]*")
 ABUSE = re.compile(
     r"(?i)(?<![a-z])(?:fuck\w*|f[*@#$%]{1,4}\w*|shit|bastards?|bitch\w*|b[*@#]tch|assholes?|idiots?|stupid|morons?|scum|madarchod|maderchod|bhenchod|behenchod|bhosdi\w*|"
     r"chutiy\w+|harami|haramkhor|gandu|gaandu|kutta|kutte|bakchod|randi|lodu|lavde|thevidiya|thevdiya|punda|poda|otha|ottha|baadu|kena)(?![a-z])"
@@ -94,9 +97,14 @@ REFUSE = re.compile(
     r"नहीं चाहिए|कैंसल|वापस भेज|नहीं लेना|वापस कर|"
     r"வேண்டாம்|வேணாம்|தேவையில்லை|ரத்து|திருப்பி அனுப்பு|venam|vendam|venda|vendaam)"
 )
-PREPAID = re.compile(r"(?i)(^\W*(?:online|pay)\W*$|prepaid|pre-paid|pay (?:online|now|upfront|in advance)|online pay\w*|upi|paid online|net ?banking|advance pay\w*|pay by card|online (?:de|kar|bhej|pay)\w*|payment link|ऑनलाइन|प्रीपेड|ஆன்லைன|ப்ரீபெய்ட்)")
+PREPAID = re.compile(r"(?i)(^\W*(?:online|pay)\W*$|prepaid|pre-paid|pay (?:online|now|upfront|in advance)|online pay\w*|upi|paid online|net ?banking|advance pay\w*|pay by card|(?:credit|debit) card|online (?:de|kar|bhej|pay)\w*|payment link|(?:send|share) (?:me )?(?:the |a )?(?:pay(?:ment)? )?link|pay link|(?:through|via|on|using|in) the app|google ?pay|gpay|phone ?pe|paytm|amazon pay|bhim|ऑनलाइन|प्रीपेड|ஆன்லைன|ப்ரீபெய்ட்)")
+# paying a card/UPI *at the door* is still cash-on-delivery handling, not a switch to prepaid: leave it to a person
+PAY_AT_DOOR = re.compile(r"(?i)(?:at (?:the )?door|at delivery|on delivery|on arrival|doorstep|when (?:you|he|she|they|the \w+) (?:come|comes|arrive|arrives|reach|reaches)|ghar par|aane par|delivery (?:ke )?(?:time|waqt)|swipe)")
 ADDRESS_INTENT = re.compile(r"(?i)(address\s+(?:bhi\s+|ko\s+|ko bhi\s+)?(?:change|badal|update|galat|wrong|sahi|correct)|(?:change|update|correct|fix)\s+(?:my |the )?address|wrong address|pata\s+(?:badal|galat|change)|पता\s+(?:बदल|गलत)|முகவரி\s*(?:மாற்|மாத்|தவறு))")
-_NEG_DAY = re.compile(r"(?i)\b(?:not|no)\s+(?:today|tomorrow|tmrw|day after tomorrow|\w+day)\b,?|\b(?:kal|aaj|aj|parso|parson)\s+(?:nahi|nhi|mat)\b,?")
+_DAYW = r"(?:today|tomorrow|tmrw|tmr|day after tomorrow|\w+day)"
+_NEG_DAY = re.compile(rf"(?i)\b(?:not|no|instead of|rather than|and not)\s+(?:on\s+)?{_DAYW}\b,?"
+                      rf"|\b(?:not (?:home|available|free|there|around|in)|(?:i'?m|am|i am|will be|won'?t be|wont be|can'?t|cant|can not) (?:\w+ )?(?:out|away|busy|unavailable|not (?:home|available)|home|there|available|around|make it))\s+(?:on\s+)?{_DAYW}\b,?"
+                      r"|\b(?:kal|aaj|aj|parso|parson)\s+(?:nahi|nhi|mat)\b,?")
 
 PIN_VALID = re.compile(r"(?<!\d)([1-9]\d{2})[ -]?(\d{3})(?!\d)")
 PIN_INVALID = re.compile(r"(?<!\d)(?:\d{5}|\d{7})(?!\d)")
@@ -120,14 +128,15 @@ def heuristic(text: str, today: date | None = None, expecting: str | None = None
     r = {k: False for k in ("stop", "abuse", "yes", "no", "refuse", "not_ordered", "prepaid", "skip", "refund_q", "human", "offtopic", "injection", "address_intent", "pincode_invalid")}
     r.update(date=None, asked_date=None, date_problem=None, slot=None, pincode=None, address_line=None, landmark=None, language=detect_language(t))
 
-    r["stop"] = bool(STOP_WHOLE.match(t) or STOP_PHRASE.search(t))
+    t_stop = _NOT_STOP.sub(" ", t)  # "don't stop calling me" asks for the opposite
+    r["stop"] = bool(STOP_WHOLE.match(t) or STOP_PHRASE.search(t_stop))
     r["abuse"] = bool(ABUSE.search(t) or RUDE.search(t))
     r["refund_q"] = bool(REFUND.search(t))
     r["injection"] = bool(INJECTION.search(t))
     r["human"] = bool(HUMAN.search(t))
     r["not_ordered"] = bool(NOT_ORDERED.search(t))
     r["refuse"] = bool(REFUSE.search(_NEG_CANCEL.sub(" ", t))) and not r["not_ordered"] and not r["stop"]
-    r["prepaid"] = bool(PREPAID.search(t))
+    r["prepaid"] = bool(PREPAID.search(t)) and not PAY_AT_DOOR.search(t)
     r["address_intent"] = bool(ADDRESS_INTENT.search(t))
     r["skip"] = bool(SKIP.search(t))
     r["yes"] = bool(YES.match(t))

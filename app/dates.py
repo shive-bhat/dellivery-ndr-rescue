@@ -20,17 +20,17 @@ _REL = [
     (2, ["day after tomorrow", "dayafter tomorrow", "day after", "parso", "parson", "परसों", "परसो",
          "நாளை மறுநாள்", "நாளைமறுநாள்", "naalai marunaal", "marunaal", "நாளன்னைக்கு"]),
     (1, ["tomorrow", "tmrw", "tmr", "kal", "कल", "நாளை", "நாளைக்கு", "naalai", "naalaikku", "naalaiku", "naalaiki", "nalai", "nalaiku"]),
-    (0, ["today", "aaj", "आज", "இன்று", "இன்னைக்கு", "indru", "innaikku"]),
+    (0, ["today", "tonight", "this evening", "this afternoon", "this morning", "aaj", "आज", "இன்று", "இன்னைக்கு", "indru", "innaikku"]),
 ]
 
 _WEEKDAYS = {
-    0: ["monday", "mon", "somvar", "सोमवार", "திங்கள்", "thingal"],
-    1: ["tuesday", "tue", "tues", "mangalvar", "मंगलवार", "செவ்வாய்", "sevvai"],
-    2: ["wednesday", "wed", "budhvar", "बुधवार", "புதன்", "budhan"],
-    3: ["thursday", "thu", "thurs", "vyazhakkizhamai", "vyazhakizhamai", "guruvar", "veervar", "गुरुवार", "बृहस्पतिवार", "வியாழன்", "vyazhan"],
-    4: ["friday", "fri", "shukravar", "शुक्रवार", "வெள்ளி", "velli"],
-    5: ["saturday", "sat", "shanivar", "शनिवार", "சனி", "sani"],
-    6: ["sunday", "sun", "ravivar", "itwar", "रविवार", "ஞாயிறு", "gnayiru"],
+    0: ["monday", "mon", "somvar", "somvaar", "सोमवार", "திங்கள்", "திங்க", "thingal"],
+    1: ["tuesday", "tue", "tues", "mangalvar", "mangalvaar", "मंगलवार", "செவ்வாய்", "செவ்வா", "sevvai"],
+    2: ["wednesday", "wed", "budhvar", "budhvaar", "बुधवार", "புதன்", "புதன", "budhan"],
+    3: ["thursday", "thu", "thurs", "vyazhakkizhamai", "vyazhakizhamai", "guruvar", "guruvaar", "guruwar", "brihaspativar", "veervar", "गुरुवार", "बृहस्पतिवार", "வியாழன்", "வியாழ", "vyazhan"],
+    4: ["friday", "fri", "shukravar", "shukravaar", "shukrawar", "शुक्रवार", "வெள்ளி", "velli"],
+    5: ["saturday", "sat", "shanivar", "shanivaar", "shaniwar", "शनिवार", "சனி", "sani"],
+    6: ["sunday", "sun", "ravivar", "ravivaar", "raviwar", "itwar", "itwaar", "रविवार", "ஞாயிறு", "gnayiru"],
 }
 
 _MONTHS = {
@@ -47,7 +47,7 @@ _MONTHS = {
 _SLOT_WORDS = {
     "morning": ["morning", "subah", "सुबह", "காலை", "kaalai", "kaalaila", "kalaila", "am"],
     "afternoon": ["afternoon", "after lunch", "dopahar", "दोपहर", "மதியம்", "madhiyam", "noon"],
-    "evening": ["evening", "shaam", "शाम", "மாலை", "maalai", "night", "raat", "रात", "இரவு"],
+    "evening": ["evening", "tonight", "shaam", "शाम", "மாலை", "maalai", "night", "raat", "रात", "இரவு"],
 }
 
 
@@ -81,6 +81,8 @@ def _hour_to_slot(h: int) -> str:
 
 def parse_slot(text: str) -> str | None:
     t = text.lower()
+    if re.search(r"\b(?:before|by|till|until)\s+(?:12\s*)?(?:noon|lunch|12)\b", t):
+        return "morning"  # "before noon" is a morning slot; plain "noon" below is afternoon
     found: list[str] = []
     m = re.search(r"(?<!\d)(\d{1,2})(?::(\d{2}))?\s*(am|pm|baje|बजे|மணி)", t)
     if m:
@@ -135,8 +137,10 @@ def _extract_dates(text: str, today: _dt.date) -> list[_dt.date]:
                 break
 
     # "in 2 days", "2 din baad", "2 நாள்"
-    for m in re.finditer(r"(?:in\s+)?(\d)\s*(?:days?|din|दिन|நாள்|naal)(?:\s*(?:baad|बाद|later|கழித்து))?", t):
-        out.append(today + timedelta(days=int(m.group(1))))
+    _NUM = {"one": 1, "two": 2, "three": 3, "ek": 1, "do": 2, "teen": 3}
+    for m in re.finditer(r"(?:in\s+|after\s+)?(\d|one|two|three|ek|do|teen)\s*(?:days?|din|दिन|நாள்|naal)(?:\s*(?:baad|बाद|later|கழித்து))?", t):
+        n = _NUM.get(m.group(1)) or int(m.group(1))
+        out.append(today + timedelta(days=n))
 
     # relative words, longest phrase wins and consumes its span
     spans: list[tuple[int, int]] = []

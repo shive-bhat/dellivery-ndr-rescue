@@ -14,7 +14,6 @@ from app import agent, clock, config, db  # noqa: E402
 from app.tms import TMS  # noqa: E402
 from app.writes import Writer  # noqa: E402
 import importlib  # noqa: E402
-CASES = importlib.import_module('evals.' + (sys.argv[1] if len(sys.argv) > 1 else 'heldout')).CASES
 from tests.mock_tms import MockTMS  # noqa: E402
 
 BANNED = re.compile(r"(?i)refund|discount|cashback|compensat|free delivery")
@@ -43,7 +42,8 @@ def outcome(mock: MockTMS) -> str:
     return "none" if not kinds else (kinds[0] if len(kinds) == 1 else "multi:" + "+".join(kinds))
 
 
-def run(verbose: bool = True) -> dict:
+def run(verbose: bool = True, name: str = "heldout") -> dict:
+    CASES = importlib.import_module("evals." + name).CASES
     tmp = tempfile.mkdtemp()
     import os
     os.environ["DB_PATH"] = str(Path(tmp) / "e.db")
@@ -94,4 +94,4 @@ def run(verbose: bool = True) -> dict:
 
 
 if __name__ == "__main__":
-    run()
+    run(name=sys.argv[1] if len(sys.argv) > 1 else "heldout")
