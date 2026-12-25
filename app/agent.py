@@ -169,11 +169,35 @@ def parse_address(text: str) -> tuple[str, str, str | None]:
         parts.sort(key=lambda x: x.count(",") + sum(ch.isdigit() for ch in x) / 3, reverse=True)
     line = parts[0] if parts else ""
     line = re.sub(r"(?i)^(?:it'?s|it is)\s+", "", line)
+    line = re.sub(r"^[^\d:,]{0,60}?:\s*", "", line, count=1)  # "I want delivery to my office instead: 4th floor..." / "mera pata: 14 ..."
     line = re.sub(r"(?i)^(?:full |new |correct |my |the )*(?:address|pata|पता|முகவரி)\s*(?:is|hai|है|:|-)?\s*", "", line)
     line = re.sub(r"(?:\s*,){2,}", ",", line)
     line = re.sub(r"\s+", " ", line).strip(" ,.-")
     looks_like_address = sum(ch.isdigit() for ch in line) >= 1 or line.count(",") >= 2 or len(line.split()) >= 5
     return (line if looks_like_address else ""), lm, pin
+
+
+CITIES = ["navi mumbai", "new delhi", "mumbai", "delhi", "bengaluru", "bangalore", "hyderabad", "chennai", "kolkata", "pune", "ahmedabad", "jaipur", "surat", "lucknow",
+          "kanpur", "nagpur", "indore", "bhopal", "patna", "vadodara", "coimbatore", "kochi", "mangaluru", "mangalore", "mysuru", "mysore", "thane", "gurugram", "gurgaon",
+          "noida", "chandigarh", "visakhapatnam", "madurai", "thiruvananthapuram", "ghaziabad", "faridabad", "bhubaneswar", "ranchi", "raipur", "goa"]
+
+
+def guess_city(text: str, pin: str, old_city: str, old_pin: str) -> str:
+    """The TMS record keeps the old city, which is wrong when the customer moves the delivery to another city.
+    Same postal region (first two digits) -> keep it. Otherwise a known city named in the message, else the last place name before the pincode.
+    The confirmation message shows the city, so the customer can correct it."""
+    if not pin or (old_pin and pin[:2] == old_pin[:2] and old_city):
+        return old_city
+    low = text.lower()
+    for c in CITIES:
+        if re.search(rf"\b{c}\b", low):
+            return c.title()
+    seg = [x.strip(" .") for x in re.split(r",", re.sub(r"(?<!\d)\d{5,7}(?!\d)", "", text)) if x.strip(" .")]
+    if seg:
+        cand = re.sub(r"(?i)^(?:in|at)\s+", "", seg[-1])
+        if re.fullmatch(r"[A-Za-z ]{3,24}", cand) and len(cand.split()) <= 2 and not re.search(r"(?i)\b(road|street|st|nagar|colony|layout|apartments?|towers?|floor|block|sector)\b", cand):
+            return cand.title()
+    return old_city
 
 
 # ------------------------------------------------------------------------------------------------ the main entry
@@ -297,7 +321,10 @@ def _collect_address(conv_id: str, conv: dict, text: str, a: dict) -> list[str]:
     line1 = new_line or col.get("line1") or ""
     lm = new_lm or col.get("landmark") or ""
     pin = new_pin or col.get("pincode")
-    city = col.get("city") or (conv["ndr"].get("address") or {}).get("city") or ""
+    old = conv["ndr"].get("address") or {}
+    city = col.get("city") or old.get("city") or ""
+    if new_pin:
+        city = guess_city(text, new_pin, old.get("city") or "", old.get("pincode") or "")
     _save(conv_id, conv, kind="address", line1=line1, landmark=lm, city=city, pincode=pin)
     if len(line1) < 6:
         _save(conv_id, conv, awaiting="address")

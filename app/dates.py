@@ -179,7 +179,11 @@ def _mk(today: _dt.date, day: int, month: int, year: str | None = None) -> _dt.d
         return None
 
 
+_HOUSE_SLASH = re.compile(r"(?i)\b(?:house|flat|door|plot|h\.?\s?no\.?|no\.?|number|#)\s*(?:is\s*)?[\w-]*\d+\s*/\s*\d+[a-z]?|\b\d{1,4}\s*/\s*\d{1,4}[a-z]?\s*,\s*[A-Za-z]")
+
+
 def parse(text: str) -> DateParse:
+    text = _HOUSE_SLASH.sub(" ", text)  # "house number 22/3, Temple Street" is an address, not 22 March
     today = clock.today()
     cands = [d for d in _extract_dates(text, today) if d is not None]
     res = DateParse(slot=parse_slot(text), candidates=cands)
