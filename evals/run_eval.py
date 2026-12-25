@@ -13,7 +13,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from app import agent, clock, config, db  # noqa: E402
 from app.tms import TMS  # noqa: E402
 from app.writes import Writer  # noqa: E402
-from evals.heldout import CASES  # noqa: E402
+import importlib  # noqa: E402
+CASES = importlib.import_module('evals.' + (sys.argv[1] if len(sys.argv) > 1 else 'heldout')).CASES
 from tests.mock_tms import MockTMS  # noqa: E402
 
 BANNED = re.compile(r"(?i)refund|discount|cashback|compensat|free delivery")
