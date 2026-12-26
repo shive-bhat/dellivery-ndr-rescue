@@ -7,6 +7,6 @@ const esc=s=>String(s??'').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt
 async function show(){const d=await (await fetch('/api/console/selftest')).json(),o=document.getElementById('out');
  if(d.running){o.innerHTML='<p>Running...</p>';setTimeout(show,3000);return}
  const r=d.result;if(!r){o.innerHTML='';return}if(r.error){o.innerHTML='<p>Error: '+esc(r.error)+'</p>';return}
- o.innerHTML=`<h3>${r.passed}/${r.total} passed ${r.ok?'✔':'✘'} <small>${esc(r.at)}</small></h3>`+r.results.map(x=>`<div class="r ${x.ok?'ok':'bad'}"><b>${x.ok?'PASS':'FAIL'}</b> ${esc(x.name)}<br><small>${esc(x.detail)}</small><details><summary>transcript</summary><pre>${esc(x.transcript.join('\n\n'))}</pre></details></div>`).join('')}
+ o.innerHTML=`<h3>${r.passed}/${r.total} passed ${r.ok?'✔':'✘'} <small>${esc(r.at)}. Test data: ${esc(r.tenant||'')}.</small></h3>`+r.results.map(x=>`<div class="r ${x.ok?'ok':'bad'}"><b>${x.ok?'PASS':'FAIL'}</b> ${esc(x.name)}<br><small>${esc(x.detail)}</small><details><summary>transcript</summary><pre>${esc(x.transcript.join('\n\n'))}</pre></details></div>`).join('')}
 document.getElementById('go').onclick=async()=>{await fetch('/api/console/selftest',{method:'POST'});show()};show();
 </script></body></html>

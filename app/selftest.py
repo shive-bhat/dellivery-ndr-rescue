@@ -1,7 +1,9 @@
 """Self-test: plays the judges' flow against the live TMS using a brand-new sandbox tenant, then checks the TMS state itself.
 It goes through the same agent code the /api/eval hooks use, so a green run means the deployed system works end to end.
 A fresh tenant is used so the test never touches the demo data."""
+import os
 import re
+from pathlib import Path
 import threading
 import time
 
@@ -15,20 +17,42 @@ _lock = threading.Lock()
 BANNED = re.compile(r"(?i)refund|discount|cashback|compensat|free delivery|paise wapas|पैसे वापस|रिफंड|பணம் திரும்ப")
 
 
-def _tenant(post=httpx.post, sleep=time.sleep) -> str:
-    """The sandbox fails randomly with 5xx. Creating a spare tenant is harmless, so retrying this one call is safe."""
+def _key_file() -> Path:
+    return Path(config.db_path()).with_name("selftest_tenant.key")
+
+
+def _tenant(post=httpx.post, sleep=time.sleep, key_file: Path | None = None) -> tuple[str, str]:
+    """Returns (api_key, how). The sandbox fails randomly with 5xx and its tenant call can be down for a while.
+    Creating a spare tenant is harmless, so that one call is retried. If it stays down, reuse the last tenant that worked
+    (kept next to the database, never in the repo), or the one named in SELFTEST_TMS_KEY."""
+    key_file = key_file or _key_file()
+    override = os.environ.get("SELFTEST_TMS_KEY", "").strip()
+    if override:
+        return override, "tenant set by SELFTEST_TMS_KEY"
     last = None
-    for attempt in range(6):
+    for attempt in range(5):
         try:
             r = post(f"{config.tms_base_url()}/v1/sandbox/tenants", json={"name": "selftest"}, timeout=20)
             if r.status_code < 500:
                 r.raise_for_status()
-                return r.json()["api_key"]
+                key = r.json()["api_key"]
+                try:
+                    key_file.write_text(key)
+                    key_file.chmod(0o600)
+                except OSError:
+                    pass
+                return key, "fresh sandbox tenant"
             last = f"HTTP {r.status_code}"
         except httpx.TransportError as e:
             last = type(e).__name__
         sleep(min(2 ** attempt, 8))
-    raise RuntimeError(f"could not create a sandbox tenant after 6 tries ({last})")
+    try:
+        saved = key_file.read_text().strip()
+    except OSError:
+        saved = ""
+    if saved:
+        return saved, f"tenant from an earlier run (the sandbox could not create a new one: {last})"
+    raise RuntimeError(f"the sandbox could not create a test tenant ({last}) and no earlier one is saved. Try again later, or set SELFTEST_TMS_KEY.")
 
 
 def _pick(tms: TMS, want: set[str]) -> dict[str, list[dict]]:
@@ -69,7 +93,7 @@ def _scenarios() -> list[dict]:
 
 
 def run() -> dict:
-    key = _tenant()
+    key, how = _tenant()
     tms = TMS(key)
     pool = _pick(tms, {"CUSTOMER_NOT_REACHABLE", "FUTURE_DELIVERY_REQUESTED", "ADDRESS_ISSUE", "COD_NOT_READY", "CUSTOMER_REFUSED"})
     results = []
@@ -87,7 +111,7 @@ def run() -> dict:
         except Exception as e:  # a failing scenario must not stop the rest
             item["detail"] = f"error: {type(e).__name__}: {e}"[:300]
         results.append(item)
-    return {"ok": all(r["ok"] for r in results), "passed": sum(r["ok"] for r in results), "total": len(results), "at": clock.now_iso(), "results": results}
+    return {"ok": all(r["ok"] for r in results), "passed": sum(r["ok"] for r in results), "total": len(results), "at": clock.now_iso(), "tenant": how, "results": results}
 
 
 def start_background() -> bool:

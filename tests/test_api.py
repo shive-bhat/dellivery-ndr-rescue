@@ -116,15 +116,24 @@ def test_judge_login_off_when_no_password(client, monkeypatch):
     assert client.get("/api/console/metrics", auth=("judge", "")).status_code == 401
 
 
-def test_selftest_tenant_creation_retries_random_5xx():
+def test_selftest_tenant_retries_then_falls_back_to_saved_key(tmp_path, monkeypatch):
     from app import selftest
-    calls = []
+    monkeypatch.delenv("SELFTEST_TMS_KEY", raising=False)
+    kf, calls = tmp_path / "t.key", []
 
-    def post(url, **kw):
+    def flaky(url, **kw):
         calls.append(1)
-        return httpx.Response(500 if len(calls) < 3 else 200, json={"api_key": "K"}, request=httpx.Request("POST", url))
+        return httpx.Response(500 if len(calls) < 3 else 200, json={"api_key": "K1"}, request=httpx.Request("POST", url))
 
-    assert selftest._tenant(post=post, sleep=lambda s: None) == "K"
-    assert len(calls) == 3
-    with pytest.raises(RuntimeError):
-        selftest._tenant(post=lambda url, **kw: httpx.Response(503, request=httpx.Request("POST", url)), sleep=lambda s: None)
+    def down(url, **kw):
+        return httpx.Response(500, request=httpx.Request("POST", url))
+
+    assert selftest._tenant(post=flaky, sleep=lambda s: None, key_file=kf) == ("K1", "fresh sandbox tenant")
+    assert len(calls) == 3 and kf.read_text() == "K1"
+    key, how = selftest._tenant(post=down, sleep=lambda s: None, key_file=kf)  # sandbox down: reuse the saved tenant
+    assert key == "K1" and "earlier run" in how
+    kf.unlink()
+    with pytest.raises(RuntimeError, match="SELFTEST_TMS_KEY"):
+        selftest._tenant(post=down, sleep=lambda s: None, key_file=kf)
+    monkeypatch.setenv("SELFTEST_TMS_KEY", "MINE")
+    assert selftest._tenant(post=down, sleep=lambda s: None, key_file=kf)[0] == "MINE"
