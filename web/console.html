@@ -11,6 +11,7 @@ main{display:grid;grid-template-columns:minmax(320px,1fr) 1.5fr;gap:14px;padding
 #detail{padding:14px;max-height:80vh;overflow:auto}.msg{padding:7px 11px;border-radius:10px;margin:5px 0;max-width:85%;white-space:pre-wrap}.in{background:var(--tape);margin-left:auto}.out{background:var(--ground)}.human{background:var(--warnbg);border-left:4px solid var(--warn)}
 h3{margin:18px 0 6px;font-size:14px;font-weight:800}.tl{font-size:13px;border-left:4px solid var(--ink);padding:2px 0 2px 10px;margin:4px 0}.tl small{color:var(--mute)}
 .sum{background:var(--ground);border-left:6px solid var(--tape);padding:8px 12px;border-radius:4px;margin:10px 0}
+.tag.n{background:#E3E7EE;color:#44506A}.tag.o{background:#fff;color:var(--ink);border:1px solid var(--line)}
 </style></head><body>
 <div class="bar"><b>Dellivery NDR Rescue</b><span class="who" id="who"></span><button class="alt" id="poll">Fetch new NDRs</button><nav><a href="/proof">Proof</a><a href="/chat">Customer chat</a><a href="/" aria-current="page">Ops console</a><a href="/selftest">Live self-test</a></nav></div>
 <div id="kpi"></div>
@@ -24,6 +25,7 @@ h3{margin:18px 0 6px;font-size:14px;font-weight:800}.tl{font-size:13px;border-le
 </main>
 <script>
 const $=i=>document.getElementById(i);let cur=null;
+const tagc=c=>{const o=c.outcome||c.state||'';return o.startsWith('rescued')?'':(c.state==='handoff'||c.human_takeover||o.includes('handoff')||o==='not_understood'||o==='write_rejected')?'h':(o==='opted_out'||o==='rto'||o.startsWith('opted_out')||o==='closed'||o==='gave_up')?'n':(o==='opened'||c.state==='opened'||c.state==='collecting'||c.state==='confirming')?'o':''};
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 async function api(u,o){const r=await fetch(u,o);if(!r.ok)throw new Error(r.status);return r.json()}
 const post=(u,b)=>api(u,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(b||{})});
@@ -31,10 +33,10 @@ async function kpi(){const m=await api('/api/console/metrics'),c=m.cost;
  const k=[['Contacted',m.contacted],['Resolved',m.resolved],['Rescued % of contacted',m.rescued_pct+'%'],['Rescued % of replied',m.rescued_pct_of_replied+'%'],['Awaiting reply',m.awaiting_reply],['Median min to resolve',m.median_minutes_to_resolve??'-'],['With ops',m.handed_to_ops],['₹ per rescue',(c.inr_per_rescue??'-')+' (target <10)']];
  $('kpi').innerHTML=k.map(([a,b])=>`<div class="k ${a.startsWith('Rescued % of c')||a.startsWith('₹')?'hl':''}"><b>${esc(b)}</b><span>${a}</span></div>`).join('')+`<details class="k"><summary>How these are counted</summary>${Object.entries(m.definitions).map(([a,b])=>`<div><b style="display:inline;font-size:12px">${a}</b>: ${esc(b)}</div>`).join('')}</details>`}
 async function list(){const p=new URLSearchParams();for(const [k,i] of [['state','fs'],['reason','fr'],['language','fl'],['q','fq']])if($(i).value)p.set(k,$(i).value);
- const r=await api('/api/console/conversations?'+p);$('list').innerHTML=r.conversations.map(c=>`<div class="row ${c.id===cur?'sel':''}" data-id="${c.id}"><b>${esc(c.awb)}</b> ${esc(c.customer_name||'')} <span class="tag ${c.state==='handoff'?'h':''}">${esc(c.outcome||c.state)}</span><br><small>${esc(c.reason)} · ${esc(c.language)} · ${esc(c.brand||'')}</small></div>`).join('')||'<div class="row">Nothing here.</div>';
+ const r=await api('/api/console/conversations?'+p);$('list').innerHTML=r.conversations.map(c=>`<div class="row ${c.id===cur?'sel':''}" data-id="${c.id}"><b>${esc(c.awb)}</b> ${esc(c.customer_name||'')} <span class="tag ${tagc(c)}">${esc(c.outcome||c.state)}</span><br><small>${esc(c.reason)} · ${esc(c.language)} · ${esc(c.brand||'')}</small></div>`).join('')||'<div class="row">Nothing here.</div>';
  document.querySelectorAll('.row[data-id]').forEach(e=>e.onclick=()=>open(e.dataset.id))}
 async function open(id){cur=id;const d=await api('/api/console/conversations/'+id),c=d.conversation;
- $('detail').innerHTML=`<b>${esc(c.awb)}</b> <span class="tag">${esc(c.outcome||c.state)}</span> <small>${esc(c.phone_masked)}</small>
+ $('detail').innerHTML=`<b>${esc(c.awb)}</b> <span class="tag ${tagc(c)}">${esc(c.outcome||c.state)}</span> <small>${esc(c.phone_masked)}</small>
  <div class="sum">${esc(d.handoff_summary)}</div>
  <button id="tk">Take over</button> <button class="alt" id="rl">Hand back to bot</button>
  <h3>Conversation</h3>${d.messages.map(m=>`<div class="msg ${m.direction}">${esc(m.text)}</div>`).join('')}
