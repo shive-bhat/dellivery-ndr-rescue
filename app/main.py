@@ -221,10 +221,13 @@ def handoff_summary(conv: dict) -> str:
     col, ndr = conv["collected"], conv.get("ndr") or {}
     lines = [f"{conv.get('customer_name') or 'Customer'} ({conv.get('phone_masked')}), {conv.get('brand')}, reason {conv.get('reason')}, language {conv.get('language')}.",
              f"COD Rs {ndr.get('cod_amount')}, attempt {ndr.get('attempt_no')}."]
-    if conv.get("outcome"):
-        lines.append(f"Why it came to you: {conv['outcome'].replace('_', ' ')}.")
+    outcome = (conv.get("outcome") or "").replace("_", " ")
+    done = (conv.get("outcome") or "").startswith("rescued")
+    if outcome:
+        lines.append(f"Outcome: {outcome}." if done else f"Why it came to you: {outcome}.")
     if col.get("kind"):
-        lines.append("Was in the middle of: " + ", ".join(f"{k}={v}" for k, v in col.items() if k in ("kind", "date", "slot", "line1", "pincode", "landmark") and v))
+        got = ", ".join(f"{k}={v}" for k, v in col.items() if k in ("kind", "date", "slot", "line1", "pincode", "landmark") and v)
+        lines.append(("Booked: " if done else "Was in the middle of: ") + got)
     return " ".join(lines)
 
 
