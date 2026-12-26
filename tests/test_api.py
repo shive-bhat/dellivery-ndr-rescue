@@ -137,3 +137,24 @@ def test_selftest_tenant_retries_then_falls_back_to_saved_key(tmp_path, monkeypa
         selftest._tenant(post=down, sleep=lambda s: None, key_file=kf)
     monkeypatch.setenv("SELFTEST_TMS_KEY", "MINE")
     assert selftest._tenant(post=down, sleep=lambda s: None, key_file=kf)[0] == "MINE"
+
+
+def test_selftest_day_words_avoid_sunday(tmpdb):
+    from app import selftest
+    clock.set_now(datetime(2026, 12, 26, 21, 0, tzinfo=clock.IST))  # Saturday: tomorrow is Sunday
+    assert selftest._day_words()["en"] == "day after tomorrow"
+    clock.set_now(datetime(2026, 12, 22, 12, 0, tzinfo=clock.IST))  # Tuesday
+    assert selftest._day_words()["hinglish"] == "kal"
+
+
+def test_selftest_skips_customers_already_opted_out(tmpdb):
+    from app import selftest, db
+    db.add_optout(agent.phone_hash("9000000001"), "OLD")
+
+    class FakeTMS:
+        def iter_ndr(self, status):
+            for i in (1, 2):
+                yield {"awb": f"A{i}", "reason_code": "CUSTOMER_NOT_REACHABLE", "customer": {"phone": f"900000000{i}"}}
+
+    got = selftest._pick(FakeTMS(), {"CUSTOMER_NOT_REACHABLE"})["CUSTOMER_NOT_REACHABLE"]
+    assert [n["awb"] for n in got] == ["A2"]

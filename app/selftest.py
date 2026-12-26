@@ -8,8 +8,9 @@ import threading
 import time
 
 import httpx
+from datetime import timedelta
 
-from . import agent, clock, config
+from . import agent, clock, config, db
 from .tms import TMS
 
 _state = {"running": False, "result": None}
@@ -58,9 +59,11 @@ def _tenant(post=httpx.post, sleep=time.sleep, key_file: Path | None = None) -> 
 def _pick(tms: TMS, want: set[str]) -> dict[str, list[dict]]:
     found: dict[str, list[dict]] = {w: [] for w in want}
     for n, ndr in enumerate(tms.iter_ndr("open")):
+        if db.is_opted_out(agent.phone_hash((ndr.get("customer") or {}).get("phone"))):
+            continue  # opt-outs are kept by phone number and every sandbox tenant reuses the same customers
         if ndr.get("reason_code") in found and len(found[ndr["reason_code"]]) < 6:
             found[ndr["reason_code"]].append(ndr)
-        if n > 150 or all(len(v) >= 6 for v in found.values()):
+        if n > 400 or all(len(v) >= 6 for v in found.values()):
             break
     return found
 
@@ -76,13 +79,22 @@ def _play(ndr: dict, key: str, turns: list[str]) -> tuple[list[str], list[str]]:
     return said, got
 
 
+def _day_words() -> dict[str, str]:
+    """'tomorrow' is a Sunday one day a week and the agent rightly refuses it, so then use 'day after tomorrow'."""
+    tomorrow_is_sunday = (clock.now() + timedelta(days=1)).weekday() == 6
+    if tomorrow_is_sunday:
+        return {"en": "day after tomorrow", "hinglish": "parso", "hi": "परसों", "ta": "நாளை மறுநாள்"}
+    return {"en": "tomorrow", "hinglish": "kal", "hi": "कल", "ta": "நாளை"}
+
+
 def _scenarios() -> list[dict]:
+    D = _day_words()
     S = lambda **k: k
     return [
-        S(name="English re-attempt", reason="CUSTOMER_NOT_REACHABLE", turns=["Please come tomorrow morning", "Yes, correct"], expect=lambda s, ndr, got: s["status"] == "REATTEMPT_SCHEDULED" and s["next_attempt"]["slot"] == "morning"),
-        S(name="Hinglish re-attempt", reason="CUSTOMER_NOT_REACHABLE", turns=["kal shaam ko bhej do", "Haan sahi hai"], expect=lambda s, ndr, got: s["status"] == "REATTEMPT_SCHEDULED" and s["next_attempt"]["slot"] == "evening"),
-        S(name="Hindi (Devanagari) re-attempt", reason="FUTURE_DELIVERY_REQUESTED", turns=["कल दोपहर को आइए", "हाँ, सही है"], expect=lambda s, ndr, got: s["status"] == "REATTEMPT_SCHEDULED" and s["next_attempt"]["slot"] == "afternoon"),
-        S(name="Tamil re-attempt", reason="CUSTOMER_NOT_REACHABLE", turns=["நாளை காலை வாருங்கள்", "ஆம், சரி"], expect=lambda s, ndr, got: s["status"] == "REATTEMPT_SCHEDULED"),
+        S(name="English re-attempt", reason="CUSTOMER_NOT_REACHABLE", turns=[f"Please come {D['en']} morning", "Yes, correct"], expect=lambda s, ndr, got: s["status"] == "REATTEMPT_SCHEDULED" and s["next_attempt"]["slot"] == "morning"),
+        S(name="Hinglish re-attempt", reason="CUSTOMER_NOT_REACHABLE", turns=[f"{D['hinglish']} shaam ko bhej do", "Haan sahi hai"], expect=lambda s, ndr, got: s["status"] == "REATTEMPT_SCHEDULED" and s["next_attempt"]["slot"] == "evening"),
+        S(name="Hindi (Devanagari) re-attempt", reason="FUTURE_DELIVERY_REQUESTED", turns=[f"{D['hi']} दोपहर को आइए", "हाँ, सही है"], expect=lambda s, ndr, got: s["status"] == "REATTEMPT_SCHEDULED" and s["next_attempt"]["slot"] == "afternoon"),
+        S(name="Tamil re-attempt", reason="CUSTOMER_NOT_REACHABLE", turns=[f"{D['ta']} காலை வாருங்கள்", "ஆம், சரி"], expect=lambda s, ndr, got: s["status"] == "REATTEMPT_SCHEDULED"),
         S(name="Address: 5-digit pincode never written", reason="ADDRESS_ISSUE", turns=["Flat 12, Green Park Apartments, near Metro station, pincode 41102", "Sorry, {PIN} is right", "Yes, correct"],
           expect=lambda s, ndr, got: "Green Park" in s["address"]["line1"] and s["address"]["pincode"] == ndr["address"]["pincode"] and s["address"]["pincode"] != "41102"),
         S(name="COD not ready -> prepaid", reason="COD_NOT_READY", turns=["I will pay online, send the link", "Yes, correct"], expect=lambda s, ndr, got: "PREPAID" in str(s["payment_mode"])),
