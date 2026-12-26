@@ -42,7 +42,7 @@ table{width:100%;border-collapse:collapse;background:var(--paper);border:2px sol
 <table><thead><tr><th>Test set</th><th class="n">Cases</th><th class="n">First run, wrong actions</th><th class="n">Now, wrong actions</th><th class="n">Did the expected write</th></tr></thead><tbody id="sets"></tbody></table>
 <div class="honest" style="margin-top:14px">After fixing, a frozen set is no longer a clean test. The "now" column shows the regression guard. The "first run" column is the honest measure of how the agent handles phrasing it has not seen.</div></section>
 
-<section><h2 class="s">Rescues by reason</h2><p class="d">Customers who refuse a parcel are not counted as rescued. The agent hands them to the ops team or closes the case; it never pushes.</p><table><thead><tr><th>Reason on the NDR</th><th class="n">Rescued</th><th class="n">Of</th></tr></thead><tbody id="rs"></tbody></table></section>
+<section><h2 class="s">Rescues by reason</h2><p class="d">The agent offers a customer who refused a parcel one more delivery attempt. In these 300 samples none of the 45 asked for it, so those cases ended as returns or handoffs and count as zero rescues.</p><table><thead><tr><th>Reason on the NDR</th><th class="n">Rescued</th><th class="n">Of</th></tr></thead><tbody id="rs"></tbody></table></section>
 
 <section><h2 class="s">What we found out about the courier system</h2>
 <p class="d">Measured on a throwaway sandbox account, not taken from the docs. Each one changed how we write to it.</p>
