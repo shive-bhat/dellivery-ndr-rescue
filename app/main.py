@@ -7,11 +7,11 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import Depends, FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from pydantic import BaseModel, Field
 
-from . import agent, clock, config, db, metrics, selftest
+from . import voice, agent, clock, config, db, metrics, selftest
 from .pii import mask_phone
 from .tms import TMS, TMSError, TMSUnavailable
 
@@ -263,6 +263,76 @@ def c_release(cid: str, who: str = Depends(admin)):
     db.update_conv(cid, human_takeover=0, state="collecting", outcome=None)
     db.add_timeline(conv["awb"], "ops_released_to_bot", {"by": who}, cid)
     return {"ok": True}
+
+
+# ------------------------------------------------------------------------------------------------ outbound voice call (bonus; off unless configured)
+class CallReq(BaseModel):
+    awb: str
+    to: str = Field(max_length=20)
+
+
+@app.get("/api/console/voice")
+def c_voice_status(_=Depends(ops)):
+    return {"enabled": voice.enabled()}
+
+
+@app.post("/api/console/voice/call")
+def c_voice_call(body: CallReq, who: str = Depends(admin)):
+    if not voice.enabled():
+        raise HTTPException(503, "voice calling is not configured on this server")
+    to = body.to.strip().replace(" ", "")
+    if not voice.valid_number(to):
+        raise HTTPException(422, "enter the number to call with country code, like +919812345678")
+    cid, _ = _begin(body.awb, config.tms_api_key(), "voice")
+    try:
+        call_sid = voice.place_call(to, f"{config.public_base_url()}/api/voice/twiml/{cid}")
+    except RuntimeError as e:
+        raise HTTPException(502, str(e))
+    db.add_timeline(db.get_conv(cid)["awb"], "voice_call_placed", {"by": who}, cid)
+    return {"conversation_id": cid, "call": call_sid}
+
+
+async def _twilio_form(request: Request) -> dict[str, str]:
+    from urllib.parse import parse_qsl
+    params = dict(parse_qsl((await request.body()).decode("utf-8", "replace"), keep_blank_values=True))
+    url = config.public_base_url() + request.url.path + (("?" + request.url.query) if request.url.query else "")
+    if not voice.verify(url, params, request.headers.get("X-Twilio-Signature")):
+        raise HTTPException(403, "bad signature")
+    return params
+
+
+def _voice_lang(conv: dict) -> str:
+    return conv.get("language") or "en"
+
+
+@app.post("/api/voice/twiml/{cid}")
+async def voice_start(cid: str, request: Request):
+    await _twilio_form(request)
+    conv = db.get_conv(cid)
+    if not conv:
+        raise HTTPException(404, "unknown conversation")
+    opening = [m["text"] for m in db.get_messages(cid) if m["direction"] == "out"][:1]
+    return Response(voice.twiml(opening, _voice_lang(conv), f"{config.public_base_url()}/api/voice/gather/{cid}"), media_type="application/xml")
+
+
+@app.post("/api/voice/gather/{cid}")
+async def voice_gather(cid: str, request: Request):
+    params = await _twilio_form(request)
+    conv = db.get_conv(cid)
+    if not conv:
+        raise HTTPException(404, "unknown conversation")
+    url = f"{config.public_base_url()}/api/voice/gather/{cid}"
+    heard = (params.get("SpeechResult") or "").strip()
+    lang = _voice_lang(conv)
+    if not heard:  # silence: ask once more, then say goodbye
+        misses = int(conv["collected"].get("voice_misses", 0)) + 1
+        db.update_conv(cid, collected={**conv["collected"], "voice_misses": misses})
+        again = ["Sorry, I could not hear you. Please say a day and a time slot."] if misses < 3 else ["Sorry, I could not hear you. We will message you instead. Goodbye."]
+        return Response(voice.twiml(again, lang, url, hangup=misses >= 3), media_type="application/xml")
+    out = _turn(cid, heard)
+    conv = db.get_conv(cid)
+    done = conv["state"] in ("done", "closed", "handoff")
+    return Response(voice.twiml(out or ["Thank you. Goodbye."], _voice_lang(conv), url, hangup=done), media_type="application/xml")
 
 
 @app.get("/api/console/me")
