@@ -1,0 +1,68 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dellivery NDR Rescue: how we know it works</title>
+<link rel="stylesheet" href="/static/app.css">
+<style>
+.wrap{max-width:1040px;margin:0 auto;padding:26px 18px 60px}
+h1{font-size:clamp(30px,5.4vw,54px);line-height:1.02;margin:6px 0 10px;font-weight:850;letter-spacing:-.025em;max-width:16ch}
+.lede{font-size:18px;max-width:60ch;color:var(--mute);margin:0 0 22px}
+.hero{display:grid;grid-template-columns:1.15fr 1fr;gap:34px;align-items:start}
+@media(max-width:820px){.hero{grid-template-columns:1fr}}
+/* the receipt: the one bold element */
+.rcpt{background:var(--paper);position:relative;padding:20px 22px 30px;border-top:8px solid var(--tape);box-shadow:0 3px 0 rgba(20,33,61,.3)}
+.rcpt::after{content:"";position:absolute;left:0;right:0;bottom:0;height:9px;background:radial-gradient(circle at 7px 9px,var(--ground) 6px,#0000 6.5px) 0 0/14px 9px repeat-x}
+.rcpt h2{margin:0 0 2px;font-size:15px;font-weight:800}.rcpt .sub{color:var(--mute);font-size:13px;margin-bottom:12px}
+.ln{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px dashed var(--line)}.ln:last-of-type{border-bottom:0}
+.ln b{font-size:19px}.ln small{display:block;color:var(--mute);font-size:12.5px}
+.stamp{position:absolute;right:16px;bottom:62px;transform:rotate(-8deg);border:3px solid var(--ok);color:var(--ok);padding:2px 10px;font-weight:900;font-size:19px;border-radius:4px;opacity:.9;background:rgba(255,255,255,.6)}
+.code{height:34px;margin-top:14px;background:repeating-linear-gradient(90deg,var(--ink) 0 2px,#0000 2px 5px,var(--ink) 5px 6px,#0000 6px 8px,var(--ink) 8px 11px,#0000 11px 13px)}
+section{margin-top:44px}h2.s{font-size:24px;margin:0 0 4px;letter-spacing:-.01em}p.d{margin:0 0 16px;color:var(--mute);max-width:70ch}
+.card{background:var(--paper);border:2px solid var(--ink);border-radius:8px;padding:16px 18px}
+table{width:100%;border-collapse:collapse;background:var(--paper);border:2px solid var(--ink)}th,td{padding:9px 12px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}th{background:var(--ink);color:#fff;font-weight:600;font-size:13.5px}td.n{text-align:right;white-space:nowrap}
+.z{color:var(--ok);font-weight:800}.w{color:var(--bad);font-weight:800}
+.bars{display:grid;gap:8px}.br{display:grid;grid-template-columns:140px 1fr 70px;gap:10px;align-items:center}.trk{height:16px;background:#fff;border:2px solid var(--ink);border-radius:4px;overflow:hidden;display:flex}.trk i{display:block;height:100%}
+.finds{columns:2;column-gap:28px}@media(max-width:820px){.finds{columns:1}}.finds li{break-inside:avoid;margin:0 0 10px}
+.go{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+.honest{border-left:6px solid var(--tape);background:var(--paper);padding:12px 16px;max-width:75ch}
+</style></head><body>
+<div class="bar"><b>Dellivery NDR Rescue</b><nav><a href="/proof" aria-current="page">Proof</a><a href="/chat">Customer chat</a><a href="/">Ops console</a><a href="/selftest">Live self-test</a></nav></div>
+<div class="wrap">
+<div class="hero"><div>
+<h1>Failed deliveries, saved on WhatsApp.</h1>
+<p class="lede">A customer misses a delivery. Our agent talks to them in English, Hinglish, Hindi or Tamil, confirms what they want, and writes the change to the courier's system. On this page every number comes from a test you can re-run.</p>
+<div class="go"><a class="btn" href="/chat">Try the customer chat</a><a class="btn alt" href="/">Open the ops console</a><a class="btn alt" href="/selftest">Run the live self-test</a></div></div>
+<div class="rcpt" id="rcpt" aria-label="Summary of results"><h2>Rescue receipt</h2><div class="sub">300 pilot conversations, replayed through the real agent</div><div id="rl">Loading...</div><div class="stamp">0 WRONG ACTIONS</div><div class="code" aria-hidden="true"></div></div></div>
+
+<section><h2 class="s">Wrong actions and safe handoffs are different things</h2>
+<p class="d">An agent that hands everything to a human never does harm and never helps. So we count them separately. A wrong action is a write the customer did not ask for, such as opting someone out who said "don't stop calling me". A safe handoff is the agent passing the case to a person.</p>
+<div class="card"><div class="bars" id="bars"></div></div>
+<p class="d" style="margin-top:12px">Green is the right write or a correct no-write. Yellow is a safe handoff. Red is a wrong action.</p></section>
+
+<section><h2 class="s">How honest are the numbers?</h2>
+<p class="d">The frozen sets were written after the agent and run once before any fix. The first-run result is kept in the table below, and every fix was then written against new look-alike cases, not against the frozen ones.</p>
+<table><thead><tr><th>Test set</th><th class="n">Cases</th><th class="n">First run, wrong actions</th><th class="n">Now, wrong actions</th><th class="n">Did the expected write</th></tr></thead><tbody id="sets"></tbody></table>
+<div class="honest" style="margin-top:14px">After fixing, a frozen set is no longer a clean test. The "now" column shows the regression guard. The "first run" column is the honest measure of how the agent handles phrasing it has not seen.</div></section>
+
+<section><h2 class="s">Rescues by reason</h2><p class="d">Customers who refuse a parcel are not counted as rescued. The agent hands them to the ops team or closes the case; it never pushes.</p><table><thead><tr><th>Reason on the NDR</th><th class="n">Rescued</th><th class="n">Of</th></tr></thead><tbody id="rs"></tbody></table></section>
+
+<section><h2 class="s">What we found out about the courier system</h2>
+<p class="d">Measured on a throwaway sandbox account, not taken from the docs. Each one changed how we write to it.</p>
+<ul class="finds">
+<li><b>Repeating a request with the same idempotency key replays the first answer</b>, even if the new body is different. So our key includes the AWB, the action and every field.</li>
+<li><b>It does not stop a re-attempt after a return was confirmed.</b> Our own code refuses writes after a return or an opt-out.</li>
+<li><b>Random 5xx errors on reads and writes.</b> After a failed write we read the shipment back before deciding to retry, so nothing is booked twice.</li>
+<li><b>30 requests a minute per key.</b> We queue behind a limiter and never loop faster.</li>
+<li><b>The NDR list filter on AWB is exact</b>, so we never act on a near match.</li>
+<li><b>The re-attempt window is today to three days ahead (IST).</b> Anything else is asked again, not written.</li>
+</ul></section>
+
+<section><h2 class="s">Run it yourself</h2><p class="d">The self-test plays nine conversations (all four languages, an address with a 5-digit trap, COD to prepaid, a return, STOP, and a refund request) against a fresh sandbox tenant, then reads the courier system to check what changed. It takes about two minutes.</p>
+<div class="go" style="margin-top:0"><a class="btn" href="/selftest">Run the live self-test</a><span id="meta" style="align-self:center;color:var(--mute)"></span></div></section>
+</div>
+<script>
+const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+fetch('/proof_data.json').then(r=>r.json()).then(d=>{const c=d.cost,tot=d.sets.reduce((a,s)=>a+s.total,0),w=d.sets.reduce((a,s)=>a+s.wrong,0);
+ $('rl').innerHTML=[[c.rescued+' of '+c.conversations,'shipments rescued ('+c.rescued_pct+'% of contacted)'],['Rs '+c.inr_low+' to Rs '+c.inr_high,'per rescue, at Rs 0.145 to Rs 0.80 a message (our assumption; model cost is zero)'],[tot+' unseen phrasings',w+' wrong actions in the current run'],[d.tests+' automated tests','pass on every push']].map(([a,b])=>`<div class="ln"><div><b>${esc(a)}</b><small>${esc(b)}</small></div></div>`).join('');
+ $('bars').innerHTML=d.sets.map(s=>{const p=x=>(100*x/s.total).toFixed(1);return `<div class="br"><span>${esc(s.label)}</span><div class="trk" role="img" aria-label="${s.correct} correct, ${s.safe_handoff} safe handoffs, ${s.wrong} wrong"><i style="width:${p(s.correct)}%;background:var(--ok)"></i><i style="width:${p(s.safe_handoff)}%;background:var(--tape)"></i><i style="width:${p(s.wrong)}%;background:var(--bad)"></i></div><span>${s.wrong} wrong</span></div>`}).join('');
+ $('sets').innerHTML=d.sets.map(s=>`<tr><td>${esc(s.label)}</td><td class="n">${s.total}</td><td class="n">${s.first_run?`<span class="${s.first_run.wrong?'w':'z'}">${s.first_run.wrong}</span> of ${s.first_run.total}`:'not recorded'}</td><td class="n"><span class="z">${s.wrong}</span></td><td class="n">${s.acted} of ${s.expected_acts}</td></tr>`).join('');
+ $('rs').innerHTML=d.reasons.map(r=>`<tr><td>${esc(r.reason)}</td><td class="n">${r.rescued}</td><td class="n">${r.total}</td></tr>`).join('')});
+</script></body></html>

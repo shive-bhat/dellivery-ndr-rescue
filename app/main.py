@@ -307,6 +307,22 @@ def root(_=Depends(ops)):
     return FileResponse(WEB / "console.html")
 
 
+@app.get("/proof")
+@app.get("/welcome")
+def proof_page():
+    return FileResponse(WEB / "proof.html")
+
+
+@app.get("/proof_data.json")
+def proof_data():
+    return FileResponse(WEB / "proof_data.json", media_type="application/json")
+
+
+@app.get("/static/app.css")
+def app_css():
+    return FileResponse(WEB / "app.css", media_type="text/css")
+
+
 @app.get("/chat")
 def chat_page():
     return FileResponse(WEB / "chat.html")

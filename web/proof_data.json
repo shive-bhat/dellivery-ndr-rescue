@@ -1,0 +1,92 @@
+{
+ "sets": [
+  {
+   "name": "heldout",
+   "label": "Held-out set 1",
+   "total": 68,
+   "correct": 68,
+   "safe_handoff": 0,
+   "wrong": 0,
+   "acted": 45,
+   "expected_acts": 50,
+   "first_run": null
+  },
+  {
+   "name": "frozen",
+   "label": "Frozen set 1",
+   "total": 76,
+   "correct": 76,
+   "safe_handoff": 0,
+   "wrong": 0,
+   "acted": 48,
+   "expected_acts": 55,
+   "first_run": {
+    "total": 76,
+    "acceptable": 73,
+    "wrong": 2
+   }
+  },
+  {
+   "name": "frozen2",
+   "label": "Frozen set 2",
+   "total": 55,
+   "correct": 55,
+   "safe_handoff": 0,
+   "wrong": 0,
+   "acted": 33,
+   "expected_acts": 39,
+   "first_run": {
+    "total": 55,
+    "acceptable": 51,
+    "wrong": 2
+   }
+  },
+  {
+   "name": "tuning",
+   "label": "Look-alike fixes",
+   "total": 67,
+   "correct": 67,
+   "safe_handoff": 0,
+   "wrong": 0,
+   "acted": 53,
+   "expected_acts": 59,
+   "first_run": null
+  }
+ ],
+ "cost": {
+  "conversations": 300,
+  "messages": 799,
+  "rescued": 183,
+  "rescued_pct": 61.0,
+  "inr_low": 0.63,
+  "inr_high": 3.49
+ },
+ "reasons": [
+  {
+   "reason": "ADDRESS_ISSUE",
+   "rescued": 55,
+   "total": 70
+  },
+  {
+   "reason": "COD_NOT_READY",
+   "rescued": 31,
+   "total": 37
+  },
+  {
+   "reason": "CUSTOMER_NOT_REACHABLE",
+   "rescued": 50,
+   "total": 101
+  },
+  {
+   "reason": "CUSTOMER_REFUSED",
+   "rescued": 0,
+   "total": 45
+  },
+  {
+   "reason": "FUTURE_DELIVERY_REQUESTED",
+   "rescued": 47,
+   "total": 47
+  }
+ ],
+ "tests": 210
+}

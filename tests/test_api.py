@@ -1,9 +1,10 @@
+from datetime import datetime
 """HTTP layer: the judges' hooks keep their exact shapes, the console is closed without a login, STOP stays silent."""
 import httpx
 import pytest
 from fastapi.testclient import TestClient
 
-from app import agent, config, main
+from app import clock, agent, config, main
 from app.tms import TMS
 from app.writes import Writer
 from tests.mock_tms import MockTMS
@@ -11,6 +12,7 @@ from tests.mock_tms import MockTMS
 
 @pytest.fixture
 def client(tmpdb, monkeypatch):
+    clock.set_now(datetime(2026, 12, 22, 12, 0, tzinfo=clock.IST))  # a Tuesday: tests must not depend on today's date
     monkeypatch.setenv("ENABLE_EVAL_HOOKS", "1")
     monkeypatch.setenv("CONSOLE_USER", "ops")
     monkeypatch.setenv("CONSOLE_PASSWORD", "pw-for-tests")

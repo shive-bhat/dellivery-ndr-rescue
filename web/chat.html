@@ -1,27 +1,47 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Dellivery delivery help</title>
+<link rel="stylesheet" href="/static/app.css">
 <style>
-:root{--bg:#f4f1ea;--ink:#1d2320;--me:#1f6f54;--bot:#fff;--line:#d9d4c7}
-*{box-sizing:border-box}body{margin:0;font:16px/1.4 system-ui,sans-serif;background:var(--bg);color:var(--ink);display:flex;flex-direction:column;height:100dvh}
-header{padding:12px 16px;background:var(--ink);color:#fff;font-weight:600}header small{display:block;font-weight:400;opacity:.7}
-#log{flex:1;overflow:auto;padding:16px;display:flex;flex-direction:column;gap:8px}
-.m{max-width:80%;padding:9px 12px;border-radius:14px;white-space:pre-wrap;border:1px solid var(--line)}
-.bot{background:var(--bot);align-self:flex-start}.me{background:var(--me);color:#fff;align-self:flex-end;border-color:var(--me)}.human{background:#fff3cd;align-self:flex-start}
-form{display:flex;gap:8px;padding:10px;border-top:1px solid var(--line);background:#fff}
-input{flex:1;padding:11px;border:1px solid var(--line);border-radius:10px;font:inherit}button{padding:11px 16px;border:0;border-radius:10px;background:var(--me);color:#fff;font:inherit;cursor:pointer}
-#start{padding:24px;display:flex;flex-direction:column;gap:10px;max-width:420px;margin:auto}
+body{display:flex;flex-direction:column;height:100dvh}
+.phone{flex:1;display:flex;flex-direction:column;width:100%;max-width:560px;margin:0 auto;background:#DCE3EC;min-height:0;border-left:2px solid var(--ink);border-right:2px solid var(--ink)}
+.head{background:var(--ink);color:#fff;padding:10px 14px;display:flex;gap:10px;align-items:center}
+.av{width:36px;height:36px;border-radius:50%;background:var(--tape);color:var(--ink);display:grid;place-items:center;font-weight:900}
+.head small{display:block;opacity:.75}.head .sp{margin-left:auto}
+#log{flex:1;overflow:auto;padding:14px;display:flex;flex-direction:column;gap:6px}
+.m{max-width:82%;padding:8px 12px;border-radius:12px;white-space:pre-wrap;box-shadow:0 1px 0 rgba(20,33,61,.2)}
+.bot{background:#fff;align-self:flex-start;border-top-left-radius:2px}.me{background:var(--tape);align-self:flex-end;border-top-right-radius:2px}.human{background:var(--warnbg);align-self:flex-start;border-left:4px solid var(--warn)}
+.who{font-size:12px;color:var(--warn);font-weight:700;display:block}
+form{display:flex;gap:8px;padding:10px;background:#fff;border-top:2px solid var(--ink)}form input{flex:1}
+#start{padding:26px 20px;display:flex;flex-direction:column;gap:12px;margin:auto 0}#start h1{margin:0;font-size:28px;line-height:1.1;letter-spacing:-.02em}#start p{margin:0;color:var(--mute)}
+#err{color:var(--bad);font-weight:600}
+#call{display:none;background:var(--ink);color:#fff;padding:10px 14px;gap:10px;align-items:center;flex-wrap:wrap}#call.on{display:flex}
+#call .pulse{width:12px;height:12px;border-radius:50%;background:var(--bad)}#call.listening .pulse{animation:p 1s infinite}@keyframes p{50%{opacity:.25}}
+#call select{padding:4px 6px}#call small{opacity:.8;flex-basis:100%}
 </style></head><body>
-<header>Dellivery <small>Help with your delivery</small></header>
-<div id="start"><label for="awb">Enter your AWB / tracking number</label><input id="awb" autocomplete="off"><button id="go">Start</button><div id="err" role="alert"></div></div>
-<div id="log" hidden></div>
+<div class="bar"><b>Dellivery NDR Rescue</b><nav><a href="/proof">Proof</a><a href="/chat" aria-current="page">Customer chat</a><a href="/">Ops console</a></nav></div>
+<div class="phone">
+<div class="head"><div class="av" aria-hidden="true">D</div><div>Dellivery delivery help<small>Replies in English, Hinglish, Hindi and Tamil</small></div><button class="alt sp" id="callbtn" hidden>Call me</button></div>
+<div id="call" role="status"><span class="pulse"></span><span id="cs">Call not started</span><select id="cl" aria-label="Language you will speak"><option value="en-IN">English</option><option value="hi-IN">Hindi</option><option value="ta-IN">Tamil</option></select><button class="alt" id="hang">End call</button><small>Simulated call in your browser. It uses your microphone and speaker, not a phone line, and talks to the same agent as the chat.</small></div>
+<div id="start"><h1>Missed your delivery?</h1><p>Enter your tracking number (AWB) and we will sort out a new delivery time or fix the address with you.</p><label for="awb">Tracking number</label><input id="awb" autocomplete="off" inputmode="text"><button id="go">Start chat</button><div id="err" role="alert"></div></div>
+<div id="log" hidden aria-live="polite"></div>
 <form id="f" hidden><input id="t" autocomplete="off" aria-label="Your message" maxlength="2000"><button>Send</button></form>
+</div>
 <script>
-let cid=null,last=0;const $=i=>document.getElementById(i);
-function add(text,cls){const d=document.createElement('div');d.className='m '+cls;d.textContent=text;$('log').appendChild(d);$('log').scrollTop=1e9}
+let cid=null,last=0,calling=false,rec=null;const $=i=>document.getElementById(i);
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+function add(text,cls){const d=document.createElement('div');d.className='m '+cls;if(cls==='human'){const w=document.createElement('span');w.className='who';w.textContent='Dellivery team';d.appendChild(w)}d.appendChild(document.createTextNode(text));$('log').appendChild(d);$('log').scrollTop=1e9;if(calling&&cls!=='me')say(text)}
 async function post(u,b){const r=await fetch(u,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(b)});if(!r.ok)throw new Error((await r.json().catch(()=>({}))).detail||r.status);return r.json()}
-$('go').onclick=async()=>{try{const r=await post('/api/chat/start',{awb:$('awb').value});cid=r.conversation_id;$('start').hidden=true;$('log').hidden=false;$('f').hidden=false;r.messages.forEach(m=>add(m.text,'bot'));poll()}catch(e){$('err').textContent='Could not start: '+e.message}};
-$('f').onsubmit=async e=>{e.preventDefault();const t=$('t').value.trim();if(!t)return;$('t').value='';add(t,'me');try{const r=await post(`/api/chat/${cid}/message`,{text:t});r.messages.forEach(m=>add(m.text,'bot'))}catch(e){add('Something went wrong, please try again.','bot')}};
-// messages that arrive without a customer turn (reminder, ops reply)
+async function send(t){add(t,'me');try{const r=await post(`/api/chat/${cid}/message`,{text:t});r.messages.forEach(m=>add(m.text,'bot'))}catch(e){add('That did not go through. Please send it again.','bot')}}
+$('go').onclick=async()=>{try{const r=await post('/api/chat/start',{awb:$('awb').value.trim()});cid=r.conversation_id;$('start').hidden=true;$('log').hidden=false;$('f').hidden=false;if(SR&&window.speechSynthesis)$('callbtn').hidden=false;r.messages.forEach(m=>add(m.text,'bot'));poll()}catch(e){$('err').textContent='Could not start: '+e.message+'. Check the tracking number and try again.'}};
+$('awb').onkeydown=e=>{if(e.key==='Enter')$('go').click()};
+$('f').onsubmit=e=>{e.preventDefault();const t=$('t').value.trim();if(!t)return;$('t').value='';send(t)};
 async function poll(){try{const r=await (await fetch(`/api/chat/${cid}/messages?after=${last}`)).json();for(const m of r.messages){last=m.id;if(m.from==='human')add(m.text,'human')}}catch(e){}setTimeout(poll,4000)}
+// simulated voice call: speech to text in, text to speech out, same agent endpoint
+function say(t){try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang=$('cl').value;u.onend=listen;speechSynthesis.speak(u)}catch(e){}}
+function listen(){if(!calling||!SR)return;rec=new SR();rec.lang=$('cl').value;rec.interimResults=false;$('call').classList.add('listening');$('cs').textContent='Listening...';
+ rec.onresult=ev=>{const t=ev.results[0][0].transcript.trim();$('call').classList.remove('listening');$('cs').textContent='You said: '+t;if(t)send(t)};
+ rec.onerror=()=>{$('call').classList.remove('listening');$('cs').textContent='Could not hear you. Say it again or type in the chat.';if(calling)setTimeout(listen,1500)};rec.onend=()=>$('call').classList.remove('listening');try{rec.start()}catch(e){}}
+$('callbtn').onclick=()=>{calling=true;$('call').classList.add('on');$('cs').textContent='Connecting...';const last=[...document.querySelectorAll('.bot')].pop();if(last)say(last.textContent);else listen()};
+$('hang').onclick=()=>{calling=false;try{rec&&rec.abort();speechSynthesis.cancel()}catch(e){}$('call').classList.remove('on','listening')};
 </script></body></html>
