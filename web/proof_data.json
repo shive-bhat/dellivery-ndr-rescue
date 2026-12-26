@@ -42,14 +42,29 @@
    }
   },
   {
-   "name": "tuning",
-   "label": "Look-alike fixes",
-   "total": 67,
-   "correct": 67,
+   "name": "frozen3",
+   "label": "Frozen set 3",
+   "total": 63,
+   "correct": 63,
    "safe_handoff": 0,
    "wrong": 0,
-   "acted": 53,
-   "expected_acts": 59,
+   "acted": 40,
+   "expected_acts": 51,
+   "first_run": {
+    "total": 63,
+    "acceptable": 61,
+    "wrong": 2
+   }
+  },
+  {
+   "name": "tuning",
+   "label": "Look-alike fixes",
+   "total": 87,
+   "correct": 87,
+   "safe_handoff": 0,
+   "wrong": 0,
+   "acted": 70,
+   "expected_acts": 77,
    "first_run": null
   }
  ],
@@ -88,5 +103,5 @@
    "total": 47
   }
  ],
- "tests": 210
+ "tests": 219
 }

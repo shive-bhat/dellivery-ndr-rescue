@@ -13,11 +13,11 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 from evals import run_eval  # noqa: E402
 
-FIRST_RUN = {"frozen": {"total": 76, "acceptable": 73, "wrong": 2}, "frozen2": {"total": 55, "acceptable": 51, "wrong": 2}}
-LABELS = {"heldout": "Held-out set 1", "frozen": "Frozen set 1", "frozen2": "Frozen set 2", "tuning": "Look-alike fixes"}
+FIRST_RUN = {"frozen": {"total": 76, "acceptable": 73, "wrong": 2}, "frozen2": {"total": 55, "acceptable": 51, "wrong": 2}, "frozen3": {"total": 63, "acceptable": 61, "wrong": 2}}
+LABELS = {"heldout": "Held-out set 1", "frozen": "Frozen set 1", "frozen2": "Frozen set 2", "frozen3": "Frozen set 3", "tuning": "Look-alike fixes"}
 
 sets = []
-for name in ("heldout", "frozen", "frozen2", "tuning"):
+for name in ("heldout", "frozen", "frozen2", "frozen3", "tuning"):
     r = run_eval.run(verbose=False, name=name)
     got, want = r["acted_when_action_expected"].split("/")
     sets.append({"name": name, "label": LABELS[name], "total": r["total"], "correct": r["correct"], "safe_handoff": r["safe_miss"], "wrong": r["wrong"], "acted": int(got), "expected_acts": int(want), "first_run": FIRST_RUN.get(name)})

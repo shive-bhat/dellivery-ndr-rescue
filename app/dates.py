@@ -46,7 +46,7 @@ _MONTHS = {
 
 _SLOT_WORDS = {
     "morning": ["morning", "subah", "सुबह", "காலை", "kaalai", "kaalaila", "kalaila", "am"],
-    "afternoon": ["afternoon", "after lunch", "dopahar", "दोपहर", "மதியம்", "madhiyam", "noon"],
+    "afternoon": ["afternoon", "after lunch", "lunch time", "lunchtime", "lunch", "dopahar", "दोपहर", "மதியம்", "madhiyam", "noon"],
     "evening": ["evening", "tonight", "shaam", "शाम", "மாலை", "maalai", "night", "raat", "रात", "இரவு"],
 }
 
@@ -79,13 +79,35 @@ def _hour_to_slot(h: int) -> str:
     return "evening"
 
 
+# A time mentioned about something that already happened ("the driver came at 3pm", "first attempt was at 3pm") is not a request.
+_PAST_TIME = re.compile(
+    r"\b(?:was|were|came|called|tried|reached|attempted|arrived|visited|rang|knocked)\b[^.!?;]{0,30}?\d{1,2}(?::\d{2})?\s*(?:am|pm)\b"
+    r"|\b(?:yesterday|last time|earlier|previously|before)\b[^.!?;]{0,25}?\d{1,2}(?::\d{2})?\s*(?:am|pm)\b"
+)
+
+
+# "thursday evening, no wait, make it afternoon": the correction wins.
+_CORRECTION = re.compile(r"\b(?:no wait|wait no|actually|sorry|make it|rather|instead|change (?:it )?to|i mean|correction)\b")
+_BETWEEN = re.compile(r"\bbetween\s+(\d{1,2})\s*(am|pm)?\s*(?:and|to|-)\s*\d{1,2}\s*(am|pm)?")
+
+
 def parse_slot(text: str) -> str | None:
-    t = text.lower()
+    t = _PAST_TIME.sub(" ", text.lower())
+    cues = list(_CORRECTION.finditer(t))
+    if cues:
+        tail = t[cues[-1].end():]
+        if parse_slot(tail):  # only follow the correction if it names a slot itself
+            t = tail
+    # "between 9 and 11" without am/pm: 7 to 11 is morning, 12 to 6 is afternoon
+    def _between(m):
+        h = int(m.group(1))
+        unit = m.group(2) or m.group(3) or ("am" if 7 <= h <= 11 else "pm")
+        return f"{h}{unit}"
+    t = _BETWEEN.sub(_between, t)
     if re.search(r"\b(?:before|by|till|until)\s+(?:12\s*)?(?:noon|lunch|12)\b", t):
         return "morning"  # "before noon" is a morning slot; plain "noon" below is afternoon
     found: list[str] = []
-    m = re.search(r"(?<!\d)(\d{1,2})(?::(\d{2}))?\s*(am|pm|baje|बजे|மணி)", t)
-    if m:
+    for m in re.finditer(r"(?<!\d)(\d{1,2})(?::(\d{2}))?\s*(am|pm|baje|बजे|மணி)", t):
         h = int(m.group(1)) % 24
         unit = m.group(3)
         if unit == "pm" and h < 12:
@@ -94,8 +116,8 @@ def parse_slot(text: str) -> str | None:
             h = 0
         elif unit in ("baje", "बजे", "மணி") and 1 <= h <= 6:
             h += 12  # "4 baje" in a delivery context means afternoon
-        if 0 <= h <= 23:
-            found.append(_hour_to_slot(h))
+        if 0 <= h <= 23 and _hour_to_slot(h) not in found:
+            found.append(_hour_to_slot(h))  # two different slots end up as a conflict: ask, never guess
     for slot, words in _SLOT_WORDS.items():
         for w in words:
             if w in ("am",):

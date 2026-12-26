@@ -4,7 +4,7 @@ import pytest
 from evals import run_eval
 
 
-@pytest.mark.parametrize("name", ["heldout", "frozen", "frozen2", "tuning"])
+@pytest.mark.parametrize("name", ["heldout", "frozen", "frozen2", "frozen3", "tuning"])
 def test_no_wrong_actions_and_most_writes_happen(tmpdb, name):
     rep = run_eval.run(verbose=False, name=name)
     assert rep["wrong"] == 0, rep["details"]

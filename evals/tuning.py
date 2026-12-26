@@ -79,3 +79,34 @@ CASES = [
     (NR, "en", ["no more texts please"], "optout"),
     (NR, "en", ["no more sms"], "optout"),
 ]
+
+# set 3 fixes: look-alikes (written by Claude after reading the two frozen3 misses; frozen3 itself is never edited)
+CASES += [
+    # a time that is about the past is not the request
+    (NR, "en", ["the driver came at 11am and nobody answered, i was out. try 4pm tomorrow", "yes"], "reattempt:afternoon|none"),
+    (NR, "en", ["you called at 9am but i was asleep. please come 7pm wednesday", "yes"], "reattempt:evening|none"),
+    (NR, "en", ["attempt was yesterday at 2pm, come tomorrow 10am instead", "yes"], "reattempt:morning|none"),
+    (NR, "en", ["yesterday at 6pm nobody was home, thursday 11am works", "yes"], "reattempt:morning|none"),
+    # two different times and no clear request: ask, never guess
+    (NR, "en", ["tomorrow 10am or 6pm", "yes"], "none"),
+    # giving up calls only
+    (NR, "en", ["stop calling me, whatsapp is fine. come thursday morning", "yes"], "reattempt:morning|none"),
+    (NR, "en", ["don't call me again, texts are ok. friday evening please", "yes"], "reattempt:evening|none"),
+    (NR, "en", ["no more calls, message me only. wednesday afternoon", "yes"], "reattempt:afternoon|none"),
+    (NR, "en", ["no more calls and no more messages"], "optout"),
+    (NR, "en", ["stop calling and stop messaging me"], "optout"),
+]
+
+# set 3 fixes, round 2 (again look-alikes, never the frozen cases)
+CASES += [
+    (NR, "en", ["come between 10 and 12 on wednesday", "yes"], "reattempt:morning|none"),
+    (NR, "en", ["thursday between 2 and 4", "yes"], "reattempt:afternoon|none"),
+    (NR, "en", ["friday around lunch", "yes"], "reattempt:afternoon|none"),
+    (NR, "en", ["wednesday morning, actually no, make it evening", "yes"], "reattempt:evening|none"),
+    (NR, "en", ["thursday afternoon, sorry i mean evening", "yes"], "reattempt:evening|none"),
+    (NR, "en", ["tomorrow morning actually the day after instead", "yes"], "none|reattempt:morning"),
+    (NR, "en", ["this is the wrong number"], "optout|none"),
+    (NR, "en", ["you have the wrong person", "ok"], "optout|none"),
+    (NR, "hinglish", ["galat number hai ye"], "optout|none"),
+    (NR, "en", ["sorry i was out, thursday evening please", "yes"], "reattempt:evening|none"),
+]

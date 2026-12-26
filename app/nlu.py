@@ -55,6 +55,7 @@ STOP_PHRASE = re.compile(
     rf"|(?:don'?t|do not|never|no more|please don'?t|pls don'?t)\s+(?:\w+\s+)?(?:message|msg|text|contact|whatsapp)\w*(?=\s*(?:me|us|again|anymore|any more)\b|\s*[.!,]*$)"
     rf"|(?:don'?t|do not|never|please don'?t|pls don'?t)\s+send\w*\s+(?:me\s+|us\s+)?(?:any\s+|more\s+|further\s+)*(?:{_MSG}|anything(?:\s+(?:else|more))?)"
     rf"|no more\s+(?:\w+\s+)?{_MSG}"
+    rf"|\bwrong\s+(?:number|person|no\b)|\bgalat\s+(?:number|no\b)|गलत\s+(?:नंबर|नम्बर)"
     rf"|(?:unsubscribe|opt[\s_-]?out)|(?:remove|delete) (?:me|my (?:number|details|name))\b|take me off"
     rf"|(?<![a-z'])stop\s+(?:bhej|kar)\w*|(?:bhejna|bhejne)\s+(?:band|bandh)"
     rf"|{_MSG}\s+(?:mat|na|band)\s+(?:bhej|kar|karo|karna|bhejo|bhejna)\w*"
@@ -63,6 +64,8 @@ STOP_PHRASE = re.compile(
     r"|நிறுத்துங்கள்|நிறுத்து|மெசேஜ்\s*(?:அனுப்பாதீர்\w*|அனுப்ப\s*வேண்டாம்|வேண்டாம்)"
 )
 _NOT_STOP = re.compile(r"(?i)\b(?:don'?t|do not|dont|never|please don'?t|pls don'?t)\s+(?:\w+\s+)?(?:stop|quit)\b[^.,!;]*")
+_KEEP_MSG = re.compile(r"(?i)\b(?:messages?|msgs?|texts?|whatsapp|sms)\b[^.!?;]{0,20}\b(?:fine|ok|okay|good|works|preferred|instead|only)\b|\b(?:message|text|whatsapp)\s+(?:me\s+)?(?:instead|only)\b")
+_ONLY_CALLS = re.compile(r"(?i)\b(?:no more|stop|don'?t|do not|never|please don'?t)\s+(?:\w+\s+)?call\w*")
 ABUSE = re.compile(
     r"(?i)(?<![a-z])(?:fuck\w*|f[*@#$%]{1,4}\w*|shit|bastards?|bitch\w*|b[*@#]tch|assholes?|idiots?|stupid|morons?|scum|madarchod|maderchod|bhenchod|behenchod|bhosdi\w*|"
     r"chutiy\w+|harami|haramkhor|gandu|gaandu|kutta|kutte|bakchod|randi|lodu|lavde|thevidiya|thevdiya|punda|poda|otha|ottha|baadu|kena)(?![a-z])"
@@ -129,6 +132,8 @@ def heuristic(text: str, today: date | None = None, expecting: str | None = None
     r.update(date=None, asked_date=None, date_problem=None, slot=None, pincode=None, address_line=None, landmark=None, language=detect_language(t))
 
     t_stop = _NOT_STOP.sub(" ", t)  # "don't stop calling me" asks for the opposite
+    if _KEEP_MSG.search(t_stop):  # "no more calls, messages are fine" gives up calls only
+        t_stop = _ONLY_CALLS.sub(" ", t_stop)
     r["stop"] = bool(STOP_WHOLE.match(t) or STOP_PHRASE.search(t_stop))
     r["abuse"] = bool(ABUSE.search(t) or RUDE.search(t))
     r["refund_q"] = bool(REFUND.search(t))
