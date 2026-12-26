@@ -3,6 +3,7 @@ It goes through the same agent code the /api/eval hooks use, so a green run mean
 A fresh tenant is used so the test never touches the demo data."""
 import re
 import threading
+import time
 
 import httpx
 
@@ -14,10 +15,20 @@ _lock = threading.Lock()
 BANNED = re.compile(r"(?i)refund|discount|cashback|compensat|free delivery|paise wapas|पैसे वापस|रिफंड|பணம் திரும்ப")
 
 
-def _tenant() -> str:
-    r = httpx.post(f"{config.tms_base_url()}/v1/sandbox/tenants", json={"name": "selftest"}, timeout=20)
-    r.raise_for_status()
-    return r.json()["api_key"]
+def _tenant(post=httpx.post, sleep=time.sleep) -> str:
+    """The sandbox fails randomly with 5xx. Creating a spare tenant is harmless, so retrying this one call is safe."""
+    last = None
+    for attempt in range(6):
+        try:
+            r = post(f"{config.tms_base_url()}/v1/sandbox/tenants", json={"name": "selftest"}, timeout=20)
+            if r.status_code < 500:
+                r.raise_for_status()
+                return r.json()["api_key"]
+            last = f"HTTP {r.status_code}"
+        except httpx.TransportError as e:
+            last = type(e).__name__
+        sleep(min(2 ** attempt, 8))
+    raise RuntimeError(f"could not create a sandbox tenant after 6 tries ({last})")
 
 
 def _pick(tms: TMS, want: set[str]) -> dict[str, list[dict]]:

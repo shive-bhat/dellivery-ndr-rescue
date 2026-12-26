@@ -114,3 +114,17 @@ def test_read_only_judge_login(client, monkeypatch):
 def test_judge_login_off_when_no_password(client, monkeypatch):
     monkeypatch.delenv("JUDGE_PASSWORD", raising=False)
     assert client.get("/api/console/metrics", auth=("judge", "")).status_code == 401
+
+
+def test_selftest_tenant_creation_retries_random_5xx():
+    from app import selftest
+    calls = []
+
+    def post(url, **kw):
+        calls.append(1)
+        return httpx.Response(500 if len(calls) < 3 else 200, json={"api_key": "K"}, request=httpx.Request("POST", url))
+
+    assert selftest._tenant(post=post, sleep=lambda s: None) == "K"
+    assert len(calls) == 3
+    with pytest.raises(RuntimeError):
+        selftest._tenant(post=lambda url, **kw: httpx.Response(503, request=httpx.Request("POST", url)), sleep=lambda s: None)
