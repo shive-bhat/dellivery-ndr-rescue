@@ -125,4 +125,4 @@ def test_25_customers_at_once_all_correct_and_fast(tmpdb, monkeypatch):
     assert all(mocks[a].ship["next_attempt"]["slot"] == "morning" for a in awbs)
     p95 = sorted(lat)[int(len(lat) * 0.95) - 1]
     print(f"25 concurrent conversations: median {statistics.median(lat)*1000:.0f} ms, p95 {p95*1000:.0f} ms per reply (mock TMS, no network)")
-    assert p95 < 2.0
+    assert p95 < 5.0

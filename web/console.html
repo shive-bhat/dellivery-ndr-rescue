@@ -9,7 +9,7 @@ main{display:grid;grid-template-columns:minmax(320px,1fr) 1.5fr;gap:14px;padding
 .filters{display:flex;gap:6px;padding:8px;border-bottom:2px solid var(--ink);flex-wrap:wrap;background:var(--ground)}.filters select,.filters input{padding:6px 8px}
 #list{max-height:70vh;overflow:auto}.row{padding:9px 12px;border-bottom:1px solid var(--line);cursor:pointer;border-left:6px solid transparent}.row:hover{background:var(--ground)}.row.sel{background:var(--warnbg);border-left-color:var(--tape)}.row small{color:var(--mute)}
 #detail{padding:14px;max-height:80vh;overflow:auto}.msg{padding:7px 11px;border-radius:10px;margin:5px 0;max-width:85%;white-space:pre-wrap}.in{background:var(--tape);margin-left:auto}.out{background:var(--ground)}.human{background:var(--warnbg);border-left:4px solid var(--warn)}
-h3{margin:18px 0 6px;font-size:14px;font-weight:800}.tl{font-size:13px;border-left:4px solid var(--ink);padding:2px 0 2px 10px;margin:4px 0}.tl small{color:var(--mute)}
+h3{margin:18px 0 6px;font-size:14px;font-weight:800}.tl{font-size:13px;position:relative;padding:2px 0 10px 22px;border-left:3px solid var(--ink);margin-left:6px}.tl::before{content:"";position:absolute;left:-9px;top:3px;width:15px;height:15px;border-radius:50%;background:var(--tape);border:3px solid var(--ink)}.tl.bad::before{background:var(--bad)}.tl.ok::before{background:var(--ok)}.tl:last-child{border-left-color:transparent}.tl small{color:var(--mute);display:block}.tl .d{color:var(--mute);font-size:12px;word-break:break-word}
 .sum{background:var(--ground);border-left:6px solid var(--tape);padding:8px 12px;border-radius:4px;margin:10px 0}
 .tag.n{background:#E3E7EE;color:#44506A}.tag.o{background:#fff;color:var(--ink);border:1px solid var(--line)}
 </style></head><body>
@@ -26,6 +26,8 @@ h3{margin:18px 0 6px;font-size:14px;font-weight:800}.tl{font-size:13px;border-le
 <script>
 const $=i=>document.getElementById(i);let cur=null;
 const tagc=c=>{const o=c.outcome||c.state||'';return o.startsWith('rescued')?'':(c.state==='handoff'||c.human_takeover||o.includes('handoff')||o==='not_understood'||o==='write_rejected')?'h':(o==='opted_out'||o==='rto'||o.startsWith('opted_out')||o==='closed'||o==='gave_up')?'n':(o==='opened'||c.state==='opened'||c.state==='collecting'||c.state==='confirming')?'o':''};
+const nice=k=>({conversation_started:'Conversation started',handed_to_ops:'Handed to the ops team',refund_or_discount_asked:'Asked for a refund or discount (no promise made)',not_contacted_opted_out:'Not contacted: customer had opted out'}[k]||String(k||'').replace(/_/g,' ').replace(/^./,c=>c.toUpperCase()));
+const when=t=>{try{return new Date(t).toLocaleString('en-IN',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',timeZone:'Asia/Kolkata'})}catch(e){return t||''}};
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 async function api(u,o){const r=await fetch(u,o);if(!r.ok)throw new Error(r.status);return r.json()}
 const post=(u,b)=>api(u,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(b||{})});
@@ -41,8 +43,8 @@ async function open(id){cur=id;const d=await api('/api/console/conversations/'+i
  <button id="tk">Take over</button> <button class="alt" id="rl">Hand back to bot</button>
  <h3>Conversation</h3>${d.messages.map(m=>`<div class="msg ${m.direction}">${esc(m.text)}</div>`).join('')}
  <div style="display:flex;gap:6px;margin-top:6px"><textarea id="rt" rows="2" style="flex:1" placeholder="Reply as ops"></textarea><button id="rs">Send</button></div>
- <h3>Shipment timeline (what happened, in order)</h3>${d.timeline.map(t=>`<div class="tl"><b>${esc(t.kind)}</b> <small>${esc(t.created_at)}</small> ${esc(JSON.stringify(t.detail))}</div>`).join('')||'-'}
- <h3>TMS write receipts</h3>${d.receipts.map(r=>`<div class="tl"><b>${esc(r.action)}</b> ${esc(r.status)} <small>${esc(r.created_at||'')}</small></div>`).join('')||'-'}`;
+ <h3>Shipment timeline (what happened, in order)</h3>${d.timeline.map(t=>`<div class="tl"><b>${esc(nice(t.kind))}</b><small>${esc(when(t.created_at))}</small>${t.detail&&Object.keys(t.detail).length?`<div class="d">${esc(Object.entries(t.detail).map(([k,v])=>k+': '+v).join(', '))}</div>`:''}</div>`).join('')||'-'}
+ <h3>TMS write receipts</h3>${d.receipts.map(r=>`<div class="tl ${/ok|done|confirm|landed|applied/i.test(r.status)?'ok':/fail|reject|error/i.test(r.status)?'bad':''}"><b>${esc(nice(r.action))}</b><small>${esc(r.status)} · ${esc(when(r.created_at))}</small></div>`).join('')||'-'}`;
  if(ROLE==='viewer'){['tk','rl','rs','rt'].forEach(i=>{const e=$(i);if(e)e.style.display='none'})}
  $('tk').onclick=async()=>{await post(`/api/console/conversations/${id}/takeover`);open(id);list()};
  $('rl').onclick=async()=>{await post(`/api/console/conversations/${id}/release`);open(id);list()};
