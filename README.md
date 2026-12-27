@@ -2,7 +2,7 @@
 
 # Dellivery NDR Rescue
 
-**Failed deliveries, saved on WhatsApp.**
+**Failed deliveries, saved in a WhatsApp-style chat.**
 
 [![ci](https://github.com/shive-bhat/dellivery-ndr-rescue/actions/workflows/ci.yml/badge.svg)](https://github.com/shive-bhat/dellivery-ndr-rescue/actions/workflows/ci.yml)
 
@@ -14,7 +14,7 @@
 
 </div>
 
-A customer misses a delivery. The agent talks to them in English, Hinglish, Hindi or Tamil, offers a new delivery slot, an address fix, a switch from cash-on-delivery to prepaid, or a confirmed return, reads it back, and writes to the TMS **only after the customer says yes**. Anything unclear goes to a person. Built solo for India AI Open, Round 2 (Forward Deployed Engineer, Build).
+A customer misses a delivery. The agent talks to them in a WhatsApp-style web chat (real WhatsApp Business is not connected; the web chat stands in for it) in English, Hinglish, Hindi or Tamil, offers a new delivery slot, an address fix, a switch from cash-on-delivery to prepaid, or a confirmed return, reads it back, and writes to the TMS **only after the customer says yes**. Anything unclear goes to a person. Built solo for India AI Open, Round 2 (Forward Deployed Engineer, Build).
 
 ## At a glance
 
