@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Dellivery delivery help</title>
+<title>Dellivery help</title>
 <link rel="stylesheet" href="/static/app.css">
 <style>
 body{display:flex;flex-direction:column;height:100dvh}
@@ -13,7 +13,7 @@ body{display:flex;flex-direction:column;height:100dvh}
 .bot{background:#fff;align-self:flex-start;border-top-left-radius:2px}.me{background:var(--tape);align-self:flex-end;border-top-right-radius:2px}.human{background:var(--warnbg);align-self:flex-start;border-left:4px solid var(--warn)}
 .who{font-size:12px;color:var(--warn);font-weight:700;display:block}
 form{display:flex;gap:8px;padding:10px;background:#fff;border-top:2px solid var(--ink)}form input{flex:1}
-#start{padding:26px 20px;display:flex;flex-direction:column;gap:12px;margin:auto 0}#start h1{margin:0;font-size:28px;line-height:1.1;letter-spacing:-.02em}#start p{margin:0;color:var(--mute)}
+#start{padding:24px 22px 18px;display:flex;flex-direction:column;gap:12px;margin:auto 18px;background:#fff;border:2px solid var(--ink);border-top:10px solid var(--tape);box-shadow:6px 6px 0 var(--ink);position:relative}#start::after{content:"";display:block;height:30px;margin-top:6px;border-top:2px dashed #9AA6B8;padding-top:10px;background:repeating-linear-gradient(90deg,var(--ink) 0 2px,#0000 2px 5px,var(--ink) 5px 6px,#0000 6px 8px,var(--ink) 8px 11px,#0000 11px 13px) 0 12px/100% 18px no-repeat}#start h1{margin:0;font-size:28px;line-height:1.1;letter-spacing:-.02em}#start p{margin:0;color:var(--mute)}
 #err{color:var(--bad);font-weight:600}
 .phone{position:relative}
 #call{display:none;position:absolute;inset:0;z-index:5;background:var(--ink);color:#fff;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center}
@@ -26,9 +26,9 @@ form{display:flex;gap:8px;padding:10px;background:#fff;border-top:2px solid var(
 </style></head><body>
 <div class="bar"><b>Dellivery NDR Rescue</b><nav><a href="/proof">Proof</a><a href="/chat" aria-current="page">Customer chat</a><a href="/">Ops console</a></nav></div>
 <div class="phone">
-<div class="head"><div class="av" aria-hidden="true">D</div><div>Dellivery delivery help<small>Replies in English, Hinglish, Hindi and Tamil</small></div><button class="alt sp" id="callbtn" hidden>Call me</button></div>
-<div id="call" role="dialog" aria-label="Simulated voice call"><div class="ring" aria-hidden="true">D</div><h2>Dellivery delivery help</h2><div id="cs">Connecting...</div><div id="csaid" aria-live="polite"></div><div id="cheard" aria-live="polite"></div><label>You are speaking <select id="cl"><option value="en-IN">English</option><option value="hi-IN">Hindi</option><option value="ta-IN">Tamil</option></select></label><button id="hang">End call</button><div class="note">Simulated call in your browser. It uses your microphone and speaker, not a phone line, and talks to the same agent as the chat.</div></div>
-<div id="start"><h1>Missed your delivery?</h1><p>Enter your tracking number (AWB) and we will sort out a new delivery time or fix the address with you.</p><label for="awb">Tracking number</label><input id="awb" autocomplete="off" inputmode="text"><button id="go">Start chat</button><div id="err" role="alert"></div></div>
+<div class="head"><div class="av" aria-hidden="true">D</div><div>Dellivery help<small>Replies in English, Hinglish, Hindi and Tamil</small></div><button class="alt sp" id="callbtn" hidden>Call me</button></div>
+<div id="call" role="dialog" aria-label="Simulated voice call"><div class="ring" aria-hidden="true">D</div><h2>Dellivery help</h2><div id="cs">Connecting...</div><div id="csaid" aria-live="polite"></div><div id="cheard" aria-live="polite"></div><label>You are speaking <select id="cl"><option value="en-IN">English</option><option value="hi-IN">Hindi</option><option value="ta-IN">Tamil</option></select></label><button id="hang">End call</button><div class="note">Simulated call in your browser. It uses your microphone and speaker, not a phone line, and talks to the same agent as the chat.</div></div>
+<div id="start"><h1>Missed your delivery?</h1><p>Enter your tracking number (AWB) and we will sort out a new delivery time or fix the address with you.</p><label for="awb">Tracking number</label><input id="awb" autocomplete="off" inputmode="text" placeholder="for example DLV8B20100006"><button id="go">Start chat</button><div id="err" role="alert"></div></div>
 <div id="log" hidden aria-live="polite"></div>
 <form id="f" hidden><input id="t" autocomplete="off" aria-label="Your message" maxlength="2000"><button>Send</button></form>
 </div>
