@@ -1,46 +1,59 @@
 # AI usage log
 
-Tools: Claude (chat and code agent) for planning, drafting and testing. Every module is reviewed and understood by me before submission.
+**How it was built.** This project was built with Claude (Anthropic's AI assistant, used in a chat and coding-agent setup) as the coding assistant. Most of the code, tests and documents were written by Claude. The goal, scope, hosting (Azure VM), console password and approval of changes came from the author, who also deployed the app to the VM and ran the live self-test there, reporting the results back. This log was drafted from that work and is checked by the author before submission.
 
-| Date | What AI did | What I checked or changed |
+**About the test sets.** Every conversation set under `evals/` was written by the AI assistant, not collected from real customers. "Unseen" means unseen by the agent's rules at the time, not independent of whoever wrote both the sets and the rules. The honest numbers are the first runs, before any fix.
+
+## Log
+
+| Date | What was done with AI help | Problems found and what changed |
 |---|---|---|
-| 22 Dec | Planned the architecture and day-by-day commits | Chose scope and what to leave out |
-| 22 Dec | Surveyed public repos for the same brief to find weaknesses to avoid (no code copied) | Decided to build everything from scratch |
-| 22 Dec | Drafted the language parser and tested it on 81 tricky messages | Parser mishandled "bus stop" as STOP and missed Hinglish opt-out; both listed as fixes |
-| 22 Dec | Wrote the IST clock, database layer, PII masker and TMS client | Added tests; found the database layer lacked a conversation insert and could overwrite a successful write record with a failed one; fixed both |
-| 23 Dec | Wrote the write path (per-shipment lock, sequence numbers, read-back, receipts) and a fault-injecting mock TMS | Tests exposed a design flaw: the transport retried the POST blindly, so a TMS that ignores Idempotency-Key would be double-booked before any read-back. I changed it so every failed attempt is followed by a state read-back before any resend |
+| 22 Dec | Architecture and day-by-day commit plan drafted | The author chose to build solo and from scratch |
+| 22 Dec | Public repos for the same brief surveyed read-only (no code copied) | Findings used only to decide what to build and what to prove |
+| 22 Dec | Language parser drafted and tested on 81 messages written for the purpose | "bus stop" was read as STOP and a Hinglish opt-out was missed; both fixed |
+| 22 Dec | IST clock, database layer, PII masker and TMS client written | Tests showed the database layer lacked a conversation insert and could overwrite a successful write record with a failed one; both fixed |
+| 23 Dec | Write path written (per-shipment lock, sequence numbers, read-back, receipts) with a fault-injecting mock TMS | A design flaw was found: the transport retried the POST blindly, so a TMS that ignores the idempotency key could double-book before any read-back. Every failed attempt is now followed by a state read-back before any resend |
 
+## 23 Dec: date engine
+- `app/dates.py` was written (4 pm is afternoon, "day after tomorrow" must not match "tomorrow", two dates means ask, never guess).
+- Tests caught two mistakes: a Sunday test used a date outside the +3 window, and a bare "day after" was not recognised. Both fixed.
 
-## 23 Dec (continued) - date engine
-- AI drafted `app/dates.py`; I reviewed the rules (4 pm is afternoon, "day after tomorrow" must not match "tomorrow", two dates = ask, never guess).
-- Tests caught two mistakes: my Sunday test used a date outside the +3 window, and a bare "day after" was not recognised. Both fixed.
+## 23 Dec: understanding customer messages
+- `app/nlu.py` was rewritten around the date engine. Rules decide STOP, abuse, refund asks and conflicts; the optional LLM only fills gaps on masked text and is off in the deployment.
+- Design rule: two different actions in one message ("tomorrow evening and change my address") means ask, never act. "Bus stop" and "don't stop the delivery" are not opt-outs.
+- Numbers: 81/81 on the first probe set (written first, parser tuned to it, so it proves little). On 31 fresh messages the first run was 28/31. The 3 misses were fixed and are now regression tests.
 
-## 23 Dec (continued) - understanding customer messages
-- AI rewrote `app/nlu.py` around the new date engine. Rules decide STOP, abuse, refund asks and conflicts; the optional LLM only fills gaps on masked text.
-- Design choice I made: two different actions in one message ("tomorrow evening and change my address") means ask, never act. "Bus stop" and "don't stop the delivery" are not opt-outs.
-- Honest numbers: 81/81 on my own probe set (written first, parser tuned to it, so it proves little). On 31 fresh messages the first run was 28/31 (90%). The 3 misses (bare "23rd", "do not return it", "your manager") were fixed and are now regression tests. The next unseen set will say whether 90% holds.
+## 24 Dec: the conversation agent
+- `app/agent.py` was written (open, collect, confirm back, write, done). Rules it was built to: customer text is templates only; a write happens only after the customer confirms; two requests in one message means ask one at a time; a 5-digit pincode is never written; STOP means silence afterwards.
+- Replaying the 300 pilot conversations against a mock TMS: first run 88/300. Most causes were in the test itself (one phone number and one AWB shared by all samples, so earlier opt-outs correctly blocked later ones). Then real bugs: landmark text leaking into line 1, a landmark regex that swallowed the whole message, the first address message being discarded when its pincode had 5 digits, rude-but-not-profane messages not closing politely, "stop bhejna band karo" not recognised. Now 300/300.
+- Caveat: those samples are template-generated (140 unique customer turns across 499), so 300/300 shows the plumbing works, not that the agent generalises.
+- The "I can't give refunds" template was reworded to avoid the words refund, discount and compensation, because a keyword checker could mistake it for a promise.
 
-## 24 Dec - the conversation agent
-- AI wrote `app/agent.py` (open -> collect -> confirm back -> write -> done) on top of the date engine, NLU and write layer. I set the rules: customer text is templates only; a write happens only after the customer says YES to a confirmation; two requests in one message means ask one at a time; a 5-digit pincode is never written; STOP means silence afterwards.
-- Replaying the 300 pilot conversations against a mock TMS: first run 88/300, and the causes were mostly my own test (one phone number and one AWB shared by all samples, so opt-out and RTO from earlier samples correctly blocked later ones). Then real bugs: landmark text leaking into line 1, a landmark regex that swallowed the whole message, the first address message being thrown away when its pincode had 5 digits, rude-but-not-profane messages not closing politely, "stop bhejna band karo" not recognised as STOP. Now 300/300.
-- Caveat: those samples are template-generated (140 unique customer turns across 499), so 300/300 shows the plumbing works, not that we generalise. The unseen-message score is the honest one (90% on the first fresh set).
-- Reworded the "I can't give refunds" template so it contains none of the words refund/discount/compensation: a keyword checker could mistake it for a promise.
+## 25 Dec: held-out set, self-test, poller
+- 68 new customer conversations were written (`evals/heldout.py`): typos, emoji, "bus stop" vs STOP, two requests in one message, prompt injection, refund bait, Kannada (unsupported), unserviceable pincode, out-of-window and Sunday dates. They were written after the agent and not used to tune it at first.
+- First run before any fix: 64/68 correct, 4 safe hand-offs, 0 wrong actions. One was a real bug (a house number like "22/3" read as the date 22 March), three were test mistakes (the agent asks for a landmark and the test's "yes" answered that). Two more real problems: preambles like "mera pata:" kept in the address, and the TMS city staying the old one. Fixed.
+- After fixes: 68/68 acceptable, 0 wrong actions, the exact wanted write in 45 of the 50 cases that wanted one. "Wrong action" and "did the right write" are reported separately.
+- `/selftest` runs the judges' flow (4 languages, address trap, prepaid, return, STOP, refund bait) against a new sandbox tenant and reads the TMS afterwards. The first version of the address check would have passed without any write happening; it was strengthened.
+- A poller bug was found on the VM (the author ran it and reported the console numbers): it opened a conversation for the whole backlog (800 in 15 minutes). It is now capped (`AUTO_MAX_OPEN`) and tagged channel=poll.
 
-## 25 Dec - held-out set, self-test, poller
-- The 300 pilot conversations are template-generated, so I had the AI help write 68 NEW customer conversations by hand (`evals/heldout.py`): typos, emoji, "bus stop" vs STOP, two requests in one message, prompt-injection, refund bait, Kannada (unsupported), unserviceable pincode, out-of-window and Sunday dates. They were written after the agent and not used to tune it.
-- First run, before any fix: 64/68 correct, 4 safe hand-offs, 0 wrong actions. Of the four, one was a real bug (a house number like "22/3" was read as the date 22 March, so the agent thought there were two requests) and three were my test's fault (the agent asks for a landmark and my "yes" answered that question, not the confirmation). Two more real problems showed up in the confirmation text: preambles like "mera pata:" were kept in the address, and the TMS city stayed as the old one (Pune for a Jaipur address). Fixed all three: house-number date guard, generic preamble strip, city guess (same postal region keeps city; else known city in the text; else last place name; the customer sees the city in the confirmation and can correct it).
-- After fixes: 68/68 acceptable, 0 wrong actions, and it made the exact wanted write in 45 of the 50 cases where a write was wanted (the other 5 safely did nothing). I report "wrong action" and "did the right write" separately: an agent that never acts has 0 wrong actions and is useless.
-- /selftest: runs the judges' flow (4 languages, address trap, prepaid, return, STOP, refund bait) through the live agent against a brand-new sandbox tenant and reads the TMS afterwards. 9/9 live. My first version of the address check would have passed without any write happening; strengthened it to require the new address on the TMS.
-- Poller bug found on the VM: it opened a conversation for the whole backlog (800 in 15 min) and the console numbers became meaningless. Now capped (AUTO_MAX_OPEN) and tagged channel=poll; metrics show rescued % of contacted AND of customers who replied.
+## 25 Dec: frozen sets (honest first-run numbers)
+- Frozen set 1 (`evals/frozen.py`, 76 conversations), run once before any fix: 73 acceptable, 1 safe hand-off, **2 wrong actions**, the exact wanted write in 40 of 55. Wrong actions: "I already got a refund from the seller, don't send" opted the customer out; "I want to pay by card at the door" switched the order to prepaid. Hand-off: "Can I pay with Google Pay instead?" (wallets were unknown).
+- Rule for fixing: never edit against a frozen case; each fix is written against new look-alike cases in `evals/tuning.py`.
+- Frozen set 2 (55 more, written after those fixes, run once): 51 acceptable, 2 safe hand-offs, **2 wrong actions** ("before noon" booked as afternoon; "don't stop calling me till you deliver it" opted the customer out). Fixed against new look-alikes.
+- Reading: each fresh set found about two wrong actions in 55 to 76 conversations before fixes, and none after. Frozen sets are no longer clean tests after fixing, so the first-run numbers are the honest ones. All sets run in the test suite and must stay at zero wrong actions.
 
-## 26 Dec - frozen set (honest number before fixing)
-- Wrote `evals/frozen.py`: 76 new hand-written customer conversations, run ONCE before any fix. Result: 73 acceptable, 1 safe hand-off, **2 wrong actions**, and the exact wanted write in 40 of 55 cases that wanted one (15 safely did nothing). This is the number to quote, not the 100% on the earlier set, which I had already fixed against.
-- The two wrong actions: (1) "I already got a refund from the seller, don't send" was read as "stop sending me messages" and opted the customer out for good: "don't send" needs an object that is a message. (2) "I want to pay by card at the door" switched the order to prepaid; the customer asked to pay on delivery. The hand-off: "Can I pay with Google Pay instead?" (wallet names were not known).
-- Rule for fixing: never edit against a frozen case. Each fix is written against NEW look-alike cases in `evals/tuning.py`.
-- Fixes for set 1 were written against new look-alike cases (`evals/tuning.py`): "don't send" now needs a message as its object ("don't send it" is about the parcel), "pay at the door" is never read as prepaid, wallet names (PhonePe, Paytm, GPay) count as online payment, "tonight"/"this evening", Hindi and Tamil weekday spellings, "not home tomorrow, come Thursday" and "X instead of Y" now drop the day that was refused, "after 3 days".
-- **Frozen set 2** (55 more conversations, written after those fixes, run once): 51 acceptable, 2 safe hand-offs, **2 wrong actions** again, and the exact wanted write in 29 of 39. The wrong actions: "before noon" was booked as afternoon ("noon" matched the afternoon word), and "don't stop calling me till you deliver it" opted the customer out because "stop calling" matched. Fixed against new look-alikes: "before noon/lunch" is morning, "don't/never stop ..." is removed before checking for STOP, "no more texts/sms", "send me the pay link".
-- Reading of these numbers: each fresh set found about two wrong actions in 55 to 76 conversations (2.6% and 3.6%) before fixes, and none after. That is the honest first-run rate on unseen phrasing: low but not zero, and the reason every write needs a confirmation from the customer first. All four sets now run in the test suite and must stay at zero wrong actions.
+## 25 Dec (late): scoring items
+- Per-brand config was added (off by default; bad config falls back to defaults so a typo cannot stop customer messages) with a read-only judge login. The Hindi and Tamil wording of the new slot message still needs a native speaker's read.
+- The cost replay was written on the existing sample-test helpers. The rupee-per-message prices are assumptions and are labelled as such.
 
-## Dec 25 (late): scoring items
-- Used AI to sketch per-brand config and a viewer/admin split. I kept brand rules default-off and made bad config fall back to defaults, because a typo in a brand file must not stop customer messages. The Hindi and Tamil wording of the new slot message still needs a native speaker's read.
-- The cost replay reuses the existing sample-test helpers. The Rs per message figures are assumptions and are labelled as such.
+## 26 Dec: UI, self-test, resilience
+- The pages were designed (shared style, a public `/proof` page generated from the real eval runs, a simulated in-browser call).
+- The self-test failed on the live site (results pasted back by the author): the sandbox's tenant call was down for a while (retry and fallback added), then 4 of 9 failed. Both causes were in the test script, not the agent: it said "tomorrow" on a Saturday (Sunday deliveries are refused), and opt-outs from earlier runs silenced the STOP customer. The script now avoids Sunday words and skips customers opted out earlier. The agent behaved correctly both times.
+- Crash, restart, double-tap and 25-at-once tests were written (`tests/test_resilience.py`). They passed on the first run, and the first assertion in the crash test shows the write landed before the restart.
+- Frozen set 3 (63 conversations), run once before fixes: 61 acceptable, **2 wrong actions** (a past time like "came at 3pm" taken as a request; "no more calls, message is fine" taken as an opt-out). Fixed generically, with ranges, corrections and "wrong number" handled.
+
+## 26 to 27 Dec: outbound voice call, rival benchmark, frozen set 4
+- An optional outbound Twilio voice call was added to the ops console (off unless configured; signed webhooks; same agent; see `docs/voice.md`).
+- Other teams' public code was run in isolation (no network, no keys, no code copied) against the same fake TMS and the same test sets, to see how a rules-only agent compares. On the older sets the rivals made 5 to 8 wrong writes in 262 cases; ours had been fixed to 0 on those, so that is not a fair comparison.
+- Frozen set 4 (61 conversations, written before any system was run on it) is the fair one. First run on our agent: **1 wrong action** ("maybe pay online" + "yes" switched the order to prepaid). The same four rivals made 3, 5, 6 and 9. The miss was fixed generically (a hedged message such as "maybe" or "not sure" is never acted on) against new look-alike cases.
+- The comparison is limited: all sets were written by the same AI assistant as the code, the fake TMS does not enforce the Sunday and window rules, and only four rivals could be run.

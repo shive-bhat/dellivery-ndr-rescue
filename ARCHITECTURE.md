@@ -29,7 +29,7 @@
 `conversations` (state, reason, language, outcome, collected fields, masked phone, hashed phone, channel poll/web/eval) · `messages` · `timeline` (per AWB, what happened in order) · `receipts` (every write attempt, sequence number, idempotency key, status, read-back) · `writes` (idempotency ledger) · `awb_seq` · `optouts` (hashed phone, permanent) · `llm_usage` (tokens and cost).
 
 ## Why the write path looks the way it does
-What I measured on the TMS (details in `docs/tms_findings.md`): it sometimes returns 500 for a write that succeeded; the same idempotency key replays the first answer, but it keys on the header alone and ignores the body; a write with no key creates a duplicate timeline row; and it does **not** enforce terminal states (a re-attempt after RTO succeeds). So:
+What was measured on the TMS sandbox (details in `docs/tms_findings.md`): it sometimes returns 500 for a write that succeeded; the same idempotency key replays the first answer, but it keys on the header alone and ignores the body; a write with no key creates a duplicate timeline row; and it does **not** enforce terminal states (a re-attempt after RTO succeeds). So:
 - The key is a hash of the AWB, action, key fields and a generation counter, so a changed request never replays an old answer.
 - The transport never retries a POST by itself. After any failure `Writer` reads the shipment back; it resends (same key, at most 4 attempts) only if the write did not land.
 - A 2xx with no visible effect is `unconfirmed`: not resent, handed to a human.
