@@ -1,6 +1,6 @@
 # AI usage log
 
-**How it was built.** This project was built with Claude (Anthropic's AI assistant, used in a chat and coding-agent setup) as the coding assistant. Claude was used for planning, writing code and tests, and drafting documents. The goal, scope, hosting (Azure VM), console password and approval of changes came from the author, who also deployed the app to the VM and ran the live self-test there, reporting the results back. This log was drafted from that work and is checked by the author before submission.
+**How it was built.** This project was built with Claude (Anthropic's AI assistant, used in a chat and coding-agent setup) as the coding assistant. Claude was used for planning, writing code and tests, and drafting documents. The goal, scope, hosting (Azure VM), console password and approval of changes came from the author, who also deployed the app to the VM and ran the live self-test there, reporting the results back. This log was drafted from that work.
 
 **About the test sets.** Every conversation set under `evals/` was written by the AI assistant, not collected from real customers. "Unseen" means unseen by the agent's rules at the time, not independent of whoever wrote both the sets and the rules. The honest numbers are the first runs, before any fix.
 
