@@ -4,15 +4,14 @@
 
 **About the test sets.** Every conversation set under `evals/` was written by the AI assistant, not collected from real customers. "Unseen" means unseen by the agent's rules at the time, not independent of whoever wrote both the sets and the rules. The honest numbers are the first runs, before any fix.
 
-## Log
+## 22 Dec
+- Architecture and day-by-day commit plan drafted. The author chose to build solo and from scratch.
+- Public repositories for the same brief were looked at for inspiration (nothing copied). Used only to decide what to build and what to prove.
+- Language parser drafted and tested on 81 messages written for the purpose. "bus stop" was read as STOP and a Hinglish opt-out was missed; both fixed.
+- IST clock, database layer, PII masker and TMS client written. Tests showed the database layer lacked a conversation insert and could overwrite a successful write record with a failed one; both fixed.
 
-| Date | What was done with AI help | Problems found and what changed |
-|---|---|---|
-| 22 Dec | Architecture and day-by-day commit plan drafted | The author chose to build solo and from scratch |
-| 22 Dec | Public repositories for the same brief were looked at for inspiration (nothing copied) | Used only to decide what to build and what to prove |
-| 22 Dec | Language parser drafted and tested on 81 messages written for the purpose | "bus stop" was read as STOP and a Hinglish opt-out was missed; both fixed |
-| 22 Dec | IST clock, database layer, PII masker and TMS client written | Tests showed the database layer lacked a conversation insert and could overwrite a successful write record with a failed one; both fixed |
-| 23 Dec | Write path written (per-shipment lock, sequence numbers, read-back, receipts) with a fault-injecting mock TMS | A design flaw was found: the transport retried the POST blindly, so a TMS that ignores the idempotency key could double-book before any read-back. Every failed attempt is now followed by a state read-back before any resend |
+## 23 Dec: write path
+- Write path written (per-shipment lock, sequence numbers, read-back, receipts) with a fault-injecting mock TMS. A design flaw was found: the transport retried the POST blindly, so a TMS that ignores the idempotency key could double-book before any read-back. Every failed attempt is now followed by a state read-back before any resend.
 
 ## 23 Dec: date engine
 - `app/dates.py` was written (4 pm is afternoon, "day after tomorrow" must not match "tomorrow", two dates means ask, never guess).
