@@ -48,6 +48,6 @@ def compute() -> dict:
             "rescued_pct": "rescued / contacted. Unanswered conversations count against it on purpose: a message nobody answers is not a rescue",
             "rescued_pct_of_replied": "rescued / conversations where the customer wrote back: the quality of the conversation itself",
             "median_minutes_to_resolve": "median minutes from the first message to the confirmed write, rescued conversations only",
-            "inr_per_rescue": "(model cost + assumed per-message cost) / rescues",
+            "inr_per_rescue": "(model cost + assumed per-message cost) / rescues. Every message sent counts, so while many contacts have not answered yet this is high; the 300-sample replay on the Proof page shows the cost when customers answer as in the pilot",
         },
     }
