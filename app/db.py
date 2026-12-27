@@ -2,6 +2,7 @@
 import json
 import os
 import sqlite3
+import threading
 from contextlib import contextmanager
 
 from . import clock, config
@@ -71,6 +72,7 @@ CREATE TABLE IF NOT EXISTS llm_usage (
 """
 
 _initialised: set[str] = set()
+_init_lock = threading.Lock()
 
 
 @contextmanager
@@ -82,9 +84,13 @@ def conn():
     c = sqlite3.connect(path, timeout=30)
     c.row_factory = sqlite3.Row
     if path not in _initialised:
-        c.execute("PRAGMA journal_mode=WAL")
-        c.executescript(SCHEMA)
-        _initialised.add(path)
+        # first connection to a new file: one thread sets it up, the others wait,
+        # because switching to WAL while another connection does the same can fail with "database is locked"
+        with _init_lock:
+            if path not in _initialised:
+                c.execute("PRAGMA journal_mode=WAL")
+                c.executescript(SCHEMA)
+                _initialised.add(path)
     try:
         yield c
         c.commit()
