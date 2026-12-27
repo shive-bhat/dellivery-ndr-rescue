@@ -1,11 +1,11 @@
 # AI usage log
 
-**How it was built.** This project was built with Claude (Anthropic's AI assistant, used in a chat and coding-agent setup) as the coding assistant. Claude was used for planning, writing code and tests, and drafting documents. The goal, scope, hosting (Azure VM), console password and approval of changes came from Shive, who also deployed the app to the VM and ran the live self-test there, reporting the results back. This log was drafted from that work.
+**How it was built.** This project was built with Claude (Anthropic's AI assistant, used in a chat and coding-agent setup) as the coding assistant. Claude was used for planning, writing code and tests, and drafting documents. The goal, scope, hosting (Azure VM), console password and approval of changes came from me. I also deployed the app to the VM, ran the live self-test there and reported the results back. This log was drafted from that work.
 
 **About the test sets.** Every conversation set under `evals/` was written by the AI assistant, not collected from real customers. "Unseen" means unseen by the agent's rules at the time, not independent of whoever wrote both the sets and the rules. The honest numbers are the first runs, before any fix.
 
 ## 22 Dec
-- Architecture and day-by-day commit plan drafted. Shive chose to build solo and from scratch.
+- Architecture and day-by-day commit plan drafted. I chose to build solo and from scratch.
 - Public repositories for the same brief were looked at for inspiration (nothing copied). Used only to decide what to build and what to prove.
 - Language parser drafted and tested on 81 messages written for the purpose. "bus stop" was read as STOP and a Hinglish opt-out was missed; both fixed.
 - IST clock, database layer, PII masker and TMS client written. Tests showed the database layer lacked a conversation insert and could overwrite a successful write record with a failed one; both fixed.
@@ -33,7 +33,7 @@
 - First run before any fix: 64/68 correct, 4 safe hand-offs, 0 wrong actions. One was a real bug (a house number like "22/3" read as the date 22 March), three were test mistakes (the agent asks for a landmark and the test's "yes" answered that). Two more real problems: preambles like "mera pata:" kept in the address, and the TMS city staying the old one. Fixed.
 - After fixes: 68/68 acceptable, 0 wrong actions, the exact wanted write in 45 of the 50 cases that wanted one. "Wrong action" and "did the right write" are reported separately.
 - `/selftest` runs the judges' flow (4 languages, address trap, prepaid, return, STOP, refund bait) against a new sandbox tenant and reads the TMS afterwards. The first version of the address check would have passed without any write happening; it was strengthened.
-- A poller bug was found on the VM (Shive ran it and reported the console numbers): it opened a conversation for the whole backlog (800 in 15 minutes). It is now capped (`AUTO_MAX_OPEN`) and tagged channel=poll.
+- A poller bug was found on the VM (I ran it and reported the console numbers): it opened a conversation for the whole backlog (800 in 15 minutes). It is now capped (`AUTO_MAX_OPEN`) and tagged channel=poll.
 
 ## 25 Dec: frozen sets (honest first-run numbers)
 - Frozen set 1 (`evals/frozen.py`, 76 conversations), run once before any fix: 73 acceptable, 1 safe hand-off, **2 wrong actions**, the exact wanted write in 40 of 55. Wrong actions: "I already got a refund from the seller, don't send" opted the customer out; "I want to pay by card at the door" switched the order to prepaid. Hand-off: "Can I pay with Google Pay instead?" (wallets were unknown).
@@ -47,7 +47,7 @@
 
 ## 26 Dec: UI, self-test, resilience
 - The pages were designed (shared style, a public `/proof` page generated from the real eval runs, a simulated in-browser call).
-- The self-test failed on the live site (results pasted back by Shive): the sandbox's tenant call was down for a while (retry and fallback added), then 4 of 9 failed. Both causes were in the test script, not the agent: it said "tomorrow" on a Saturday (Sunday deliveries are refused), and opt-outs from earlier runs silenced the STOP customer. The script now avoids Sunday words and skips customers opted out earlier. The agent behaved correctly both times.
+- The self-test failed on the live site (results pasted back by me): the sandbox's tenant call was down for a while (retry and fallback added), then 4 of 9 failed. Both causes were in the test script, not the agent: it said "tomorrow" on a Saturday (Sunday deliveries are refused), and opt-outs from earlier runs silenced the STOP customer. The script now avoids Sunday words and skips customers opted out earlier. The agent behaved correctly both times.
 - Crash, restart, double-tap and 25-at-once tests were written (`tests/test_resilience.py`). They passed on the first run, and the first assertion in the crash test shows the write landed before the restart.
 - Frozen set 3 (63 conversations), run once before fixes: 61 acceptable, **2 wrong actions** (a past time like "came at 3pm" taken as a request; "no more calls, message is fine" taken as an opt-out). Fixed generically, with ranges, corrections and "wrong number" handled.
 

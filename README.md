@@ -55,7 +55,7 @@ Environment variables are listed with comments in `.env.example`. `ANTHROPIC_API
 `app/` server and agent · `app/tms.py` TMS client · `app/writes.py` write path · `app/nlu.py`, `app/dates.py`, `app/i18n.py` understanding and templates · `app/metrics.py` console numbers · `web/` chat, console and self-test pages · `evals/` held-out set and runner · `tests/` · `deploy/` Docker and Caddy · `scripts/` secret scan, demo reset
 
 ## AI usage
-This project was built with Claude (Anthropic's AI assistant) as the coding assistant. Claude was used for planning, writing code and tests, and drafting documents. The goal and scope, the hosting choice, deployment and the live testing came from Shive. `docs/AI_LOG.md` lists where AI helped, what went wrong, and what changed. Every evaluation set under `evals/` was written by the AI assistant, not taken from real customers.
+This project was built with Claude (Anthropic's AI assistant) as the coding assistant. Claude was used for planning, writing code and tests, and drafting documents. The goal and scope, the hosting choice, deployment and the live testing came from me. `docs/AI_LOG.md` lists where AI helped, what went wrong, and what changed. Every evaluation set under `evals/` was written by the AI assistant, not taken from real customers.
 
 ## Pages
 
