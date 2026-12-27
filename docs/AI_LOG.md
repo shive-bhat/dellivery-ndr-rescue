@@ -29,7 +29,7 @@
 - The "I can't give refunds" template was reworded to avoid the words refund, discount and compensation, because a keyword checker could mistake it for a promise.
 
 ## 25 Dec: held-out set, self-test, poller
-- 68 new customer conversations were written (`evals/heldout.py`): typos, emoji, "bus stop" vs STOP, two requests in one message, prompt injection, refund bait, Kannada (unsupported), unserviceable pincode, out-of-window and Sunday dates. They were written after the agent and not used to tune it at first.
+- 68 new customer conversations were written (`evals/heldout.py`): typos, emoji, "bus stop" vs STOP, two requests in one message, prompt injection, refund bait, an unsupported language, unserviceable pincode, out-of-window and Sunday dates. They were written after the agent and not used to tune it at first.
 - First run before any fix: 64/68 correct, 4 safe hand-offs, 0 wrong actions. One was a real bug (a house number like "22/3" read as the date 22 March), three were test mistakes (the agent asks for a landmark and the test's "yes" answered that). Two more real problems: preambles like "mera pata:" kept in the address, and the TMS city staying the old one. Fixed.
 - After fixes: 68/68 acceptable, 0 wrong actions, the exact wanted write in 45 of the 50 cases that wanted one. "Wrong action" and "did the right write" are reported separately.
 - `/selftest` runs the judges' flow (4 languages, address trap, prepaid, return, STOP, refund bait) against a new sandbox tenant and reads the TMS afterwards. The first version of the address check would have passed without any write happening; it was strengthened.

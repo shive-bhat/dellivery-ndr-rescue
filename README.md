@@ -24,12 +24,12 @@ The second call returns after any TMS write-back has finished. If the TMS loses 
 |---|---|
 | M1 Discovery note (`docs/discovery.md`) | Done |
 | M2 TMS client: retries with backoff, 30/min rate limiter, pagination, idempotent writes, ambiguous-failure read-back | Done, with a stateful fault-injecting mock and live checks |
-| M3 Conversation agent: right flow per reason, replies in the customer's language, confirm-back before any write, one reminder, polite close | Done: English, Hinglish, Hindi, Tamil. Kannada is not supported (the agent hands off) |
+| M3 Conversation agent: right flow per reason, replies in the customer's language, confirm-back before any write, one reminder, polite close | Done: English, Hinglish, Hindi, Tamil. Other languages are handed to a person |
 | M4 Write-back and per-shipment timeline with receipts | Done |
 | M5 Ops console: filters, take over, hand back, reply, metrics (contacted, resolved, rescued %, median time to resolve, cost per rescue) | Done |
 | M6 Safety: PII masked before any model call and in logs, no refund or discount promises (templated replies), STOP is permanent silence | Done |
 | G1 Evaluation: replay of the 300 sample conversations, a 68-case held-out set, rupee cost per rescue in the console | Done (see below) |
-| G2 Per-brand config | Not done |
+| G2 Per-brand config | Done (see Per-brand rules below) |
 | Bonus: pincode serviceability check before any address write | Done |
 | Bonus: Hindi and Tamil script replies | Done |
 | Bonus: outbound voice call | Not done |

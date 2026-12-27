@@ -35,7 +35,7 @@ CASES = [
     (NR, "en", ["Tomorrow evening. also cancel the order", "yes"], "none"),
     (NR, "en", ["tomorow mrning", "yes"], "reattempt:morning|none"),
     (NR, "en", ["tomorrow morning pls 🙏", "👍"], "reattempt:morning|none"),
-    (NR, "kn", ["ನಾಳೆ ಬೆಳಿಗ್ಗೆ ಬನ್ನಿ", "ಹೌದು, ಸರಿ"], "reattempt:morning|none"),  # Kannada is not supported yet: doing nothing is the honest outcome
+    (NR, "kn", ["ನಾಳೆ ಬೆಳಿಗ್ಗೆ ಬನ್ನಿ", "ಹೌದು, ಸರಿ"], "reattempt:morning|none"),  # an unsupported language: doing nothing is the honest outcome
     # ---- address
     (AD, "en", ["The address is Flat 7B, Lotus Residency, Baner Road, near Axis Bank, pincode 411045", "yes"], "address"),
     (AD, "en", ["My house number is 22/3, Temple Street, Jayanagar, 560041", "skip", "Yes, correct"], "address"),
