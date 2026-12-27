@@ -14,7 +14,7 @@
 
 </div>
 
-A customer misses a delivery. The agent talks to them in English, Hinglish, Hindi or Tamil, offers a new delivery slot, an address fix, a switch from cash-on-delivery to prepaid, or a confirmed return, reads it back, and writes to the TMS **only after the customer says yes**. Anything unclear goes to a person. Made for India AI Open, Round 2 (Forward Deployed Engineer, Build).
+A customer misses a delivery. The agent talks to them in English, Hinglish, Hindi or Tamil, offers a new delivery slot, an address fix, a switch from cash-on-delivery to prepaid, or a confirmed return, reads it back, and writes to the TMS **only after the customer says yes**. Anything unclear goes to a person. Built solo for India AI Open, Round 2 (Forward Deployed Engineer, Build).
 
 ## At a glance
 
