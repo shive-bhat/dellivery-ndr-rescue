@@ -2,7 +2,7 @@
 
 ## Picture
 ```
- customer chat (/chat) ──┐                             ┌── Ops console (/) ── takeover, reply, metrics, timeline
+ customer chat (/chat) ──┐                             ┌── Ops console (/console) ── takeover, reply, metrics, timeline
  judges' hooks (/api/eval)┼─▶ FastAPI (one worker) ◀────┘            ▲
  TMS poller (every 60 s) ─┘        │                                  │ reads
                                    ▼                                  │

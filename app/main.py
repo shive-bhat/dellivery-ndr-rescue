@@ -370,11 +370,12 @@ def healthz():
 
 
 # ------------------------------------------------------------------------------------------------ pages
-@app.get("/")
-def root(_=Depends(ops)):
+@app.get("/console")
+def console_page(_=Depends(ops)):
     return FileResponse(WEB / "console.html")
 
 
+@app.get("/")
 @app.get("/proof")
 @app.get("/welcome")
 def proof_page():

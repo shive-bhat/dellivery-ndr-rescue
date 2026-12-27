@@ -47,9 +47,16 @@ def test_unknown_awb_and_conversation(client):
     assert client.post("/api/eval/conversations/zzz/messages", json={"text": "hi"}).status_code == 404
 
 
+def test_front_page_is_public_and_console_is_not(client):
+    r = client.get("/")
+    assert r.status_code == 200 and "Rescue receipt" in r.text
+    assert client.get("/proof").status_code == 200
+
+
 def test_console_needs_login(client):
     assert client.get("/api/console/metrics").status_code == 401
-    assert client.get("/").status_code == 401
+    assert client.get("/console").status_code == 401
+    assert client.get("/console", auth=("ops", "pw-for-tests")).status_code == 200
     assert client.get("/api/console/metrics", auth=("ops", "wrong")).status_code == 401
     r = client.get("/api/console/metrics", auth=("ops", "pw-for-tests"))
     assert r.status_code == 200 and r.json()["contacted"] == 0
