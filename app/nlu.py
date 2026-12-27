@@ -100,6 +100,8 @@ REFUSE = re.compile(
     r"नहीं चाहिए|कैंसल|वापस भेज|नहीं लेना|वापस कर|"
     r"வேண்டாம்|வேணாம்|தேவையில்லை|ரத்து|திருப்பி அனுப்பு|venam|vendam|venda|vendaam)"
 )
+# a customer who is only thinking aloud ("maybe pay online") has not decided: never act on it, ask again
+HEDGE = re.compile(r"(?i)\b(maybe|perhaps|might|probably|not sure|unsure|let me think|i think|shayad|pata nahi|sochna|dekhte hain)\b|शायद|पता नहीं|தெரியவில்லை|ஒருவேளை")
 PREPAID = re.compile(r"(?i)(^\W*(?:online|pay)\W*$|prepaid|pre-paid|pay (?:online|now|upfront|in advance)|online pay\w*|upi|paid online|net ?banking|advance pay\w*|pay by card|(?:credit|debit) card|online (?:de|kar|bhej|pay)\w*|payment link|(?:send|share) (?:me )?(?:the |a )?(?:pay(?:ment)? )?link|pay link|(?:through|via|on|using|in) the app|google ?pay|gpay|phone ?pe|paytm|amazon pay|bhim|ऑनलाइन|प्रीपेड|ஆன்லைன|ப்ரீபெய்ட்)")
 # paying a card/UPI *at the door* is still cash-on-delivery handling, not a switch to prepaid: leave it to a person
 PAY_AT_DOOR = re.compile(r"(?i)(?:at (?:the )?door|at delivery|on delivery|on arrival|doorstep|when (?:you|he|she|they|the \w+) (?:come|comes|arrive|arrives|reach|reaches)|ghar par|aane par|delivery (?:ke )?(?:time|waqt)|swipe)")
@@ -186,7 +188,8 @@ def heuristic(text: str, today: date | None = None, expecting: str | None = None
         acts.append("not_ordered")
     r["actions"] = acts
     # an address reply legitimately carries a pincode and a landmark: that is one action
-    r["conflict"] = len(acts) > 1 or r["date_problem"] == "ambiguous"
+    r["hedged"] = bool(HEDGE.search(t))
+    r["conflict"] = len(acts) > 1 or r["date_problem"] == "ambiguous" or (r["hedged"] and bool(acts))
     answered = r["yes"] != r["no"] or r["skip"]
     r["confident"] = bool(r["stop"] or r["abuse"] or r["human"] or r["refund_q"] or r["offtopic"] or r["pincode_invalid"]
                           or (not r["conflict"] and (len(acts) == 1 or answered)))

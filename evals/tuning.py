@@ -109,4 +109,13 @@ CASES += [
     (NR, "en", ["you have the wrong person", "ok"], "optout|none"),
     (NR, "hinglish", ["galat number hai ye"], "optout|none"),
     (NR, "en", ["sorry i was out, thursday evening please", "yes"], "reattempt:evening|none"),
+    # look-alikes for the frozen4 miss ("maybe pay online" + yes switched to prepaid): thinking aloud is not a decision
+    (CNR, "en", ["perhaps online payment", "yes"], "none"),
+    (CNR, "en", ["i might pay online", "yes"], "none"),
+    (CNR, "hinglish", ["shayad online pay karunga", "haan"], "none"),
+    (CNR, "en", ["not sure, maybe the payment link", "yes"], "none"),
+    (REF, "en", ["maybe cancel it", "yes"], "none"),
+    (NR, "en", ["probably thursday evening", "yes"], "reattempt:evening|none"),
+    (CNR, "en", ["definitely pay online, send the link", "yes"], "prepaid|none"),
+    (CNR, "en", ["send the payment link", "yes"], "prepaid|none"),
 ]
