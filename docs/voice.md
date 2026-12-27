@@ -12,5 +12,5 @@ How it is kept safe
 - Credentials are read from the environment only and are never logged or returned.
 
 Limits to know about
-- A Twilio trial account can only call numbers verified in that account, and plays a short trial message first.
+- A Twilio trial account can only call numbers verified in that account, and plays a short trial message first. A limited trial account also refuses the call request itself when it carries our own webhook address: on 27 Dec Twilio answered HTTP 400 "trial accounts have limited parameter access". Starting a call that talks to this agent needs an upgraded (paid) Twilio account. So the call path is covered by unit tests, and its real-phone behaviour has not been observed.
 - Speech recognition on a phone line is imperfect; that is why every booking still needs a spoken yes after the read-back.

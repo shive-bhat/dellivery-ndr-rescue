@@ -32,7 +32,7 @@ The second call returns after any TMS write-back has finished. If the TMS loses 
 | G2 Per-brand config | Done (see Per-brand rules below) |
 | Bonus: pincode serviceability check before any address write | Done |
 | Bonus: Hindi and Tamil script replies | Done |
-| Bonus: outbound voice call | Not done |
+| Bonus: outbound voice call | Built and unit-tested, off unless Twilio is configured (`docs/voice.md`). A real call was refused by Twilio because the account is a trial one, so it has not been tested on a phone. The browser call on `/chat` is a labelled simulation |
 
 ## Evaluation (numbers are reproducible)
 - `python -m pytest -q`: 200 tests. Includes the 300 sample conversations replayed against a stateful mock TMS (all 300 reach the gold TMS state). Those samples are template-generated, so this shows the plumbing works, not how well it handles new phrasing.

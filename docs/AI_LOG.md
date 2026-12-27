@@ -52,5 +52,5 @@
 - Frozen set 3 (63 conversations), run once before fixes: 61 acceptable, **2 wrong actions** (a past time like "came at 3pm" taken as a request; "no more calls, message is fine" taken as an opt-out). Fixed generically, with ranges, corrections and "wrong number" handled.
 
 ## 26 to 27 Dec: outbound voice call, frozen set 4
-- An optional outbound Twilio voice call was added to the ops console (off unless configured; signed webhooks; same agent; see `docs/voice.md`).
+- An optional outbound Twilio voice call was added to the ops console (off unless configured; signed webhooks; same agent; see `docs/voice.md`). A live attempt on 27 Dec failed at Twilio: a limited trial account only accepts calls that use Twilio's own template webhooks, so our call request was refused with HTTP 400. The call path is therefore unit-tested but not seen working on a phone.
 - Frozen set 4 (61 conversations, written before the agent was run on it). First run on our agent: **1 wrong action** ("maybe pay online" + "yes" switched the order to prepaid). The miss was fixed generically (a hedged message such as "maybe" or "not sure" is never acted on) against new look-alike cases. All sets were written by the same AI assistant as the code, so they are regression checks, not an outside benchmark.
