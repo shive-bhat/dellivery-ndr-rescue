@@ -1,9 +1,52 @@
+<div align="center">
+
 # Dellivery NDR Rescue
 
-Saves failed deliveries (NDRs) by talking to the customer on a WhatsApp-style chat and writing the agreed outcome back to the TMS: a new delivery slot, a corrected address, a switch from cash-on-delivery to prepaid, or a confirmed return. Built solo for India AI Open, Round 2 (Forward Deployed Engineer, Build).
+**Failed deliveries, saved on WhatsApp.**
 
-- **Live:** https://ndr-shive.indiasouthcentral.cloudapp.azure.com  (customer chat at `/chat`, ops console at `/`, self-test at `/selftest`, health at `/healthz`)
-- **Docs:** [docs/discovery.md](docs/discovery.md) (problem, users, metrics, scope, risks) · [ARCHITECTURE.md](ARCHITECTURE.md) · [docs/AI_LOG.md](docs/AI_LOG.md) (where AI helped, what it got wrong and what changed) · [docs/tms_findings.md](docs/tms_findings.md) (how the TMS really behaves, measured)
+[![ci](https://github.com/shive-bhat/dellivery-ndr-rescue/actions/workflows/ci.yml/badge.svg)](https://github.com/shive-bhat/dellivery-ndr-rescue/actions/workflows/ci.yml)
+
+[**Live site**](https://ndr-shive.indiasouthcentral.cloudapp.azure.com) ·
+[Customer chat](https://ndr-shive.indiasouthcentral.cloudapp.azure.com/chat) ·
+[Ops console](https://ndr-shive.indiasouthcentral.cloudapp.azure.com/) ·
+[Proof](https://ndr-shive.indiasouthcentral.cloudapp.azure.com/proof) ·
+[Live self-test](https://ndr-shive.indiasouthcentral.cloudapp.azure.com/selftest)
+
+</div>
+
+A customer misses a delivery. The agent talks to them in English, Hinglish, Hindi or Tamil, offers a new delivery slot, an address fix, a switch from cash-on-delivery to prepaid, or a confirmed return, reads it back, and writes to the TMS **only after the customer says yes**. Anything unclear goes to a person. Made for India AI Open, Round 2 (Forward Deployed Engineer, Build).
+
+## At a glance
+
+| | |
+|---|---|
+| **Rescued** | 183 of 300 pilot conversations (61% of contacted) |
+| **Cost per rescue** | Rs 0.63 to Rs 3.49, at an assumed Rs 0.145 to Rs 0.80 a message (model cost is zero, the agent is rules-only) |
+| **Wrong actions** | 7 on the first, untuned run over 255 unseen conversations; 0 on every set now, after fixes written against new look-alike cases |
+| **Tests** | 226 automated tests, run on every push |
+| **Languages** | English, Hinglish, Hindi, Tamil (others go to a person) |
+
+## How it works
+
+```mermaid
+flowchart LR
+    C["Customer on chat"] -->|message| A["Agent: rules-first understanding"]
+    A -->|"offer + read back"| C
+    C -->|yes| W["Write path: lock, idempotency key, read-back"]
+    W -->|"only after yes"| T[("TMS")]
+    A -->|"unclear, angry, refund, unknown language"| H["Ops console: take over"]
+    W --> R["Receipt on the shipment timeline"]
+```
+
+Design, data model and trade-offs are in [ARCHITECTURE.md](ARCHITECTURE.md).
+
+## Docs
+
+- [docs/discovery.md](docs/discovery.md): problem, users, metrics, scope, risks
+- [ARCHITECTURE.md](ARCHITECTURE.md): diagram, data model, trade-offs
+- [docs/AI_LOG.md](docs/AI_LOG.md): where AI helped, what it got wrong and what changed
+- [docs/tms_findings.md](docs/tms_findings.md): how the TMS really behaves, measured
+- [docs/voice.md](docs/voice.md): the optional phone-call feature and its status
 
 ## Try it in two minutes
 1. Open `/chat`, enter an AWB from the sandbox (for example `DLV4841100001`), and answer in any of English, Hinglish, Hindi or Tamil, e.g. "kal subah" then "haan sahi hai".
@@ -35,8 +78,8 @@ The second call returns after any TMS write-back has finished. If the TMS loses 
 | Bonus: outbound voice call | Built and unit-tested, off unless Twilio is configured (`docs/voice.md`). A real call was refused by Twilio because the account is a trial one, so it has not been tested on a phone. The browser call on `/chat` is a labelled simulation |
 
 ## Evaluation (numbers are reproducible)
-- `python -m pytest -q`: 200 tests. Includes the 300 sample conversations replayed against a stateful mock TMS (all 300 reach the gold TMS state). Those samples are template-generated, so this shows the plumbing works, not how well it handles new phrasing.
-- `python -m evals.run_eval <set>` with sets `heldout`, `frozen`, `frozen2`, `frozen3`, `frozen4`, `tuning`: about 320 customer conversations (plus 95 look-alike fixes) written by the AI assistant (not real customers) (typos, emoji, "bus stop" vs STOP, "don't send it" vs "don't send me messages", two requests at once, prompt injection, refund bait, pay-at-the-door vs prepaid, unserviceable pincodes, Sundays, an unsupported language). The `frozen` sets were run once before any fix for them. **First, untuned run on unseen phrasing: 2 wrong actions in 76 conversations, 2 in 55, 2 in 63 and 1 in 61** (both were fixed, each against new look-alike cases, and the log says what they were). After the fixes: 0 wrong actions on every set, and the exact wanted write in 86 to 90% of the cases that wanted one; the rest safely hand off. Wrong actions and hand-offs are reported separately on purpose: an agent that never acts has zero wrong actions and is useless. The story is in `docs/AI_LOG.md`.
+- `python -m pytest -q`: 226 tests. Includes the 300 sample conversations replayed against a stateful mock TMS (all 300 reach the gold TMS state). Those samples are template-generated, so this shows the plumbing works, not how well it handles new phrasing.
+- `python -m evals.run_eval <set>` with sets `heldout`, `frozen`, `frozen2`, `frozen3`, `frozen4`, `tuning`: about 320 customer conversations (plus 95 look-alike fixes) written by the AI assistant (not real customers) (typos, emoji, "bus stop" vs STOP, "don't send it" vs "don't send me messages", two requests at once, prompt injection, refund bait, pay-at-the-door vs prepaid, unserviceable pincodes, Sundays, an unsupported language). The `frozen` sets were run once before any fix for them. **First, untuned run on unseen phrasing: 2 wrong actions in 76 conversations, 2 in 55, 2 in 63 and 1 in 61** (both were fixed, each against new look-alike cases, and the log says what they were). After the fixes: 0 wrong actions on every set, and the exact wanted write in 71 to 90% of the cases that wanted one, depending on the set (see the table on `/proof`); the rest safely hand off. Wrong actions and hand-offs are reported separately on purpose: an agent that never acts has zero wrong actions and is useless. The story is in `docs/AI_LOG.md`.
 - `/selftest` (live): 9 scenarios against a fresh tenant, verified on the TMS.
 
 ## Run it yourself
