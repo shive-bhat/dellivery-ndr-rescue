@@ -96,26 +96,6 @@ def test_poller_respects_cap_and_marks_channel(tmpdb, monkeypatch):
         assert c.execute("SELECT COUNT(*) FROM conversations WHERE channel='poll'").fetchone()[0] == 3
 
 
-def test_read_only_judge_login(client, monkeypatch):
-    monkeypatch.setenv("JUDGE_USER", "judge")
-    monkeypatch.setenv("JUDGE_PASSWORD", "look-only")
-    j, a = ("judge", "look-only"), ("ops", "pw-for-tests")
-    cid = client.post("/api/eval/conversations", json={"awb": "A1", "tms_api_key": "k"}).json()["conversation_id"]
-    assert client.get("/api/console/metrics", auth=j).status_code == 200
-    assert client.get(f"/api/console/conversations/{cid}", auth=j).status_code == 200
-    assert client.get("/api/console/me", auth=j).json() == {"user": "judge", "role": "viewer"}
-    for path in (f"/api/console/conversations/{cid}/takeover", f"/api/console/conversations/{cid}/release", "/api/console/poll"):
-        assert client.post(path, auth=j).status_code == 403
-    assert client.post(f"/api/console/conversations/{cid}/reply", json={"text": "hi"}, auth=j).status_code == 403
-    assert client.post(f"/api/console/conversations/{cid}/takeover", auth=a).status_code == 200
-    assert client.get("/api/console/metrics", auth=("judge", "wrong")).status_code == 401
-
-
-def test_judge_login_off_when_no_password(client, monkeypatch):
-    monkeypatch.delenv("JUDGE_PASSWORD", raising=False)
-    assert client.get("/api/console/metrics", auth=("judge", "")).status_code == 401
-
-
 def test_selftest_tenant_retries_then_falls_back_to_saved_key(tmp_path, monkeypatch):
     from app import selftest
     monkeypatch.delenv("SELFTEST_TMS_KEY", raising=False)

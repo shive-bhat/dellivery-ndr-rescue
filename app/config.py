@@ -74,11 +74,6 @@ def auto_max_open() -> int:
     return int(_env("AUTO_MAX_OPEN", "25"))
 
 
-def judge_creds() -> tuple[str, str]:
-    """Optional read-only login for reviewers. Blank password = no judge login."""
-    return _env("JUDGE_USER", "judge"), _env("JUDGE_PASSWORD", "")
-
-
 # ---- optional outbound voice call (Twilio); all four must be set to turn it on
 def twilio_sid() -> str:
     return _env("TWILIO_ACCOUNT_SID")

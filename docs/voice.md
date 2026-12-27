@@ -5,7 +5,6 @@ Ops can ring a customer from the console. The call is the same agent as the chat
 It is **off** unless `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM` and `PUBLIC_BASE_URL` are all set as server environment variables (see `.env.example`). The browser call on `/chat` is a separate, clearly labelled simulation and needs none of this.
 
 How it is kept safe
-- Only the full-access ops login can start a call; the read-only reviewer login cannot.
 - The number is typed by the person starting the call and must be in international format. It is never taken from the NDR data.
 - Twilio's webhooks are accepted only with a valid `X-Twilio-Signature` (checked against Twilio's own library in `tests/test_voice.py`).
 - Silence is asked about twice, then the call ends politely and nothing is booked.

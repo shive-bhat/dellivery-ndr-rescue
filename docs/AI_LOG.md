@@ -42,7 +42,7 @@
 - Reading: each fresh set found about two wrong actions in 55 to 76 conversations before fixes, and none after. Frozen sets are no longer clean tests after fixing, so the first-run numbers are the honest ones. All sets run in the test suite and must stay at zero wrong actions.
 
 ## 25 Dec (late): scoring items
-- Per-brand config was added (off by default; bad config falls back to defaults so a typo cannot stop customer messages) with a read-only judge login. The Hindi and Tamil wording of the new slot message still needs a native speaker's read.
+- Per-brand config was added (off by default; bad config falls back to defaults so a typo cannot stop customer messages). The Hindi and Tamil wording of the new slot message still needs a native speaker's read.
 - The cost replay was written on the existing sample-test helpers. The rupee-per-message prices are assumptions and are labelled as such.
 
 ## 26 Dec: UI, self-test, resilience

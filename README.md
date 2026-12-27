@@ -83,7 +83,3 @@ This project was built with Claude (Anthropic's AI assistant) as the coding assi
 ## Per-brand rules (G2)
 
 Set `BRANDS_FILE` to a JSON file shaped like `config/brands.example.json`. A brand can override its display name, reminder gap, allowed delivery slots and whether the COD-to-prepaid switch is offered. A closed slot is never written to the TMS, and an unavailable prepaid switch goes to a human. With no file every brand behaves the same, and bad values fall back to the defaults.
-
-## Reviewer login
-
-If `JUDGE_PASSWORD` is set, the `judge` user gets a read-only console: it can look at everything and run the live self-test, but cannot take over, reply, release or fetch NDRs.

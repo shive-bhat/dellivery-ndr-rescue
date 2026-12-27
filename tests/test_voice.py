@@ -44,13 +44,11 @@ def test_off_by_default(client, monkeypatch):
     assert client.post("/api/console/voice/call", json={"awb": "A1", "to": "+919812345678"}, auth=A).status_code == 503
 
 
-def test_only_the_full_access_login_can_call_and_numbers_are_checked(client, on, monkeypatch):
-    monkeypatch.setenv("JUDGE_PASSWORD", "look")
+def test_numbers_are_checked_before_a_call(client, on, monkeypatch):
     monkeypatch.setenv("TMS_API_KEY", "k")
     placed = []
     monkeypatch.setattr(voice, "place_call", lambda to, url, post=None: placed.append((to, url)) or "CAxyz")
     body = {"awb": "A1", "to": "+919812345678"}
-    assert client.post("/api/console/voice/call", json=body, auth=("judge", "look")).status_code == 403
     assert client.post("/api/console/voice/call", json={"awb": "A1", "to": "98123"}, auth=A).status_code == 422
     r = client.post("/api/console/voice/call", json=body, auth=A)
     assert r.status_code == 200 and r.json()["call"] == "CAxyz" and placed[0][0] == "+919812345678"

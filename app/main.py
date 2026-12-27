@@ -89,24 +89,19 @@ app = FastAPI(title="Dellivery NDR Rescue", lifespan=lifespan, docs_url=None, re
 
 
 def viewer(cr: HTTPBasicCredentials = Depends(security)) -> tuple[str, str]:
-    """Either login may look; the role decides what may change."""
-    ju, jp = config.judge_creds()
+    """Console login. Returns (user, role)."""
     if secrets.compare_digest(cr.username.encode(), _creds["user"].encode()) and secrets.compare_digest(cr.password.encode(), _creds["pw"].encode()):
         return cr.username, "admin"
-    if jp and secrets.compare_digest(cr.username.encode(), ju.encode()) and secrets.compare_digest(cr.password.encode(), jp.encode()):
-        return cr.username, "viewer"
     raise HTTPException(401, "login required", headers={"WWW-Authenticate": "Basic"})
 
 
 def ops(who: tuple[str, str] = Depends(viewer)) -> str:
-    """Read access: both roles."""
+    """Console access."""
     return who[0]
 
 
 def admin(who: tuple[str, str] = Depends(viewer)) -> str:
-    """Anything that changes a conversation or talks to a customer: the full-access login only."""
-    if who[1] != "admin":
-        raise HTTPException(403, "read-only login")
+    """Anything that changes a conversation or talks to a customer."""
     return who[0]
 
 
