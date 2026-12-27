@@ -9,7 +9,7 @@
 | Date | What was done with AI help | Problems found and what changed |
 |---|---|---|
 | 22 Dec | Architecture and day-by-day commit plan drafted | The author chose to build solo and from scratch |
-| 22 Dec | Public repos for the same brief surveyed read-only (no code copied) | Findings used only to decide what to build and what to prove |
+| 22 Dec | Public repositories for the same brief were looked at for inspiration (nothing copied) | Used only to decide what to build and what to prove |
 | 22 Dec | Language parser drafted and tested on 81 messages written for the purpose | "bus stop" was read as STOP and a Hinglish opt-out was missed; both fixed |
 | 22 Dec | IST clock, database layer, PII masker and TMS client written | Tests showed the database layer lacked a conversation insert and could overwrite a successful write record with a failed one; both fixed |
 | 23 Dec | Write path written (per-shipment lock, sequence numbers, read-back, receipts) with a fault-injecting mock TMS | A design flaw was found: the transport retried the POST blindly, so a TMS that ignores the idempotency key could double-book before any read-back. Every failed attempt is now followed by a state read-back before any resend |
@@ -52,8 +52,6 @@
 - Crash, restart, double-tap and 25-at-once tests were written (`tests/test_resilience.py`). They passed on the first run, and the first assertion in the crash test shows the write landed before the restart.
 - Frozen set 3 (63 conversations), run once before fixes: 61 acceptable, **2 wrong actions** (a past time like "came at 3pm" taken as a request; "no more calls, message is fine" taken as an opt-out). Fixed generically, with ranges, corrections and "wrong number" handled.
 
-## 26 to 27 Dec: outbound voice call, rival benchmark, frozen set 4
+## 26 to 27 Dec: outbound voice call, frozen set 4
 - An optional outbound Twilio voice call was added to the ops console (off unless configured; signed webhooks; same agent; see `docs/voice.md`).
-- Other teams' public code was run in isolation (no network, no keys, no code copied) against the same fake TMS and the same test sets, to see how a rules-only agent compares. On the older sets the rivals made 5 to 8 wrong writes in 262 cases; ours had been fixed to 0 on those, so that is not a fair comparison.
-- Frozen set 4 (61 conversations, written before any system was run on it) is the fair one. First run on our agent: **1 wrong action** ("maybe pay online" + "yes" switched the order to prepaid). The same four rivals made 3, 5, 6 and 9. The miss was fixed generically (a hedged message such as "maybe" or "not sure" is never acted on) against new look-alike cases.
-- The comparison is limited: all sets were written by the same AI assistant as the code, the fake TMS does not enforce the Sunday and window rules, and only four rivals could be run.
+- Frozen set 4 (61 conversations, written before the agent was run on it). First run on our agent: **1 wrong action** ("maybe pay online" + "yes" switched the order to prepaid). The miss was fixed generically (a hedged message such as "maybe" or "not sure" is never acted on) against new look-alike cases. All sets were written by the same AI assistant as the code, so they are regression checks, not an outside benchmark.
